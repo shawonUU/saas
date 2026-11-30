@@ -1,0 +1,1 @@
+<?php /**PATH C:\laragon\www\saas-backend\resources\views/portals/login.blade.php ENDPATH**/ ?>

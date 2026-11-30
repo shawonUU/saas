@@ -9,6 +9,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // $this->call([BusinessCategorySeeder::class, ModuleMenuSeeder::class]);
-        $this->call([ModuleMenuSeeder::class, SubscriptionPlanSeeder::class,]);
+        $this->call([ModuleMenuSeeder::class, SubscriptionPlanSeeder::class,AuthorityUserSeeder::class]);
     }
 }

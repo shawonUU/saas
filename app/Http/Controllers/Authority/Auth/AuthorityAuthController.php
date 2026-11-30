@@ -11,7 +11,7 @@ class AuthorityAuthController extends Controller
     public function loginForm()
     {
         if (Auth::guard('authority')->check()) return redirect()->route('authority.dashboard');
-        return view('portals.login', ['title' => 'SaaS Authority', 'action' => route('authority.login.post'), 'registerUrl' => null, 'forgotUrl' => route('authority.password.request')]);
+        return view('authority.auth.login', ['title' => 'SaaS Authority', 'action' => route('authority.login.post'), 'registerUrl' => null, 'forgotUrl' => route('authority.password.request')]);
     }
 
     public function login(Request $request)

@@ -10,8 +10,8 @@ class AuthorityUserSeeder extends Seeder
     {
         $email = strtolower(trim((string)env('AUTHORITY_SEED_EMAIL', '')));
         $password = (string) env('AUTHORITY_SEED_PASSWORD', '');
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12) {
-            throw new \RuntimeException('Set AUTHORITY_SEED_EMAIL and a unique AUTHORITY_SEED_PASSWORD (12+ characters) in .env.');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
+            throw new \RuntimeException('Set AUTHORITY_SEED_EMAIL and a unique AUTHORITY_SEED_PASSWORD (8+ characters) in .env.');
         }
         DB::transaction(function () use ($email, $password) {
             if (AuthorityUser::where('email', $email)->exists()) return;
