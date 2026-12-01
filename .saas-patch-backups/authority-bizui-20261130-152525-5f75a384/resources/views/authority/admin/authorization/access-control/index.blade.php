@@ -1,8 +1,0 @@
-@extends('authority.admin.layout')
-@section('content')
-<div class="aa-page-head"><div><div class="aa-overline">{{t('Authorization','অনুমতি')}}</div><h1>{{t('User Access Control','ইউজার অ্যাক্সেস কন্ট্রোল')}}</h1><p>{{t('Override role permissions at Module, Menu and Child Menu levels.','মডিউল, মেনু ও চাইল্ড মেনু অনুযায়ী রোল পারমিশন পরিবর্তন করুন।')}}</p></div></div>
-<div class="aa-card"><div class="aa-scroll"><table class="aa-table"><thead><tr><th>#</th><th>{{t('User','ইউজার')}}</th><th>{{t('Role','রোল')}}</th><th>{{t('Status','স্ট্যাটাস')}}</th><th>{{t('Actions','অ্যাকশন')}}</th></tr></thead><tbody>
-@forelse($users as $user)<tr><td>{{$user->id}}</td><td>{{$user->name}}<small>{{$user->email}}</small></td><td>{{$user->role?->name??'—'}}</td><td>{{$user->is_active?t('Active','সক্রিয়'):t('Inactive','নিষ্ক্রিয়')}}</td><td>@unless($user->is_super_admin)<a href="{{route('authority.admin.authorization.access-control.show',$user->id)}}" class="aa-button sm">{{t('Manage Access','অ্যাক্সেস পরিচালনা')}}</a>@else<span class="aa-status">Super Admin</span>@endunless</td></tr>
-@empty<tr><td colspan="5">{{t('No users.','কোনো ইউজার নেই।')}}</td></tr>@endforelse
-</tbody></table></div><div class="aa-pagination">{{$users->links()}}</div></div>
-@endsection

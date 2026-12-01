@@ -128,6 +128,10 @@ class ModuleMenuSeeder extends Seeder
                 ['tickets','Support Tickets','সাপোর্ট টিকিট','ticket',[[ 'ticket-list','Ticket List','টিকিট তালিকা',null],['new-ticket','New Ticket','নতুন টিকিট',null]]],
                 ['feedback','Feedback','মতামত','message-square',[[ 'feedback-list','Feedback List','মতামত তালিকা',null]]]
             ]],
+            ['approval','Approval','অনুমতি','shield',[
+                ['approval-workflows','Approval Workflows','অনুমতি ওয়ার্কফ্লো','ticket',[]],
+                ['pending-approvals','Pending Approvals','অপেক্ষারত অনুমতি','ticket',[]],
+            ]],
             ['authorization','Authorization','অনুমতি','shield',[
                 ['users','Users','ইউজার','user',[]],
                 ['roles','Roles','রোল','shield-check',[]],
@@ -156,9 +160,9 @@ class ModuleMenuSeeder extends Seeder
                 'colors'=>[], 'brands'=>[], 'categories'=>[], 'sub-categories'=>[],'products'=>[],
                 'taxes'=>[], 'currencies'=>[], 'payment-methods'=>[], 'shipping-methods'=>[],
             ],
+            'approval'=>['approval-workflows'=>'*', 'pending-approvals'=>'*'],
             'authorization'=>['users'=>'*','roles'=>'*','permissions'=>'*','access-control'=>'*'],
             'settings'=>['navigation-management'=>'*','business'=>'*', 'ecommerce'=>'*', 'team'=>'*','locations'=>'*','taxes'=>'*','integrations'=>'*','notifications'=>'*','security'=>'*','audit'=>'*'],
-            'support'=>['tickets'=>'*','feedback'=>'*'],
         ];
         $profiles=[
             'retail'=>[

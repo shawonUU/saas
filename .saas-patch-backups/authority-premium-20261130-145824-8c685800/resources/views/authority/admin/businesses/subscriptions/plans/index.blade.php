@@ -1,8 +1,0 @@
-@extends('authority.admin.layout')
-@section('content')
-<div class="aa-page-head"><div><div class="aa-overline">{{t('Subscriptions','সাবস্ক্রিপশন')}}</div><h1>{{t('Subscription Plans','সাবস্ক্রিপশন প্ল্যান')}}</h1><p>{{t('Plans reuse Business category feature definitions.','প্ল্যানে ক্যাটাগরির বিদ্যমান ফিচার ব্যবহৃত হয়।')}}</p></div><a class="aa-button" href="{{route('authority.admin.businesses.subscriptions.plans.create')}}">+ {{t('New Plan','নতুন প্ল্যান')}}</a></div>
-<div class="aa-card"><form method="get" class="aa-toolbar"><input class="aa-field" style="max-width:230px" name="search" value="{{request('search')}}" placeholder="{{t('Search plans','প্ল্যান খুঁজুন')}}"><button class="aa-button secondary">{{t('Search','খুঁজুন')}}</button></form><div class="aa-scroll"><table class="aa-table"><thead><tr><th>#</th><th>{{t('Plan','প্ল্যান')}}</th><th>{{t('Category','ক্যাটাগরি')}}</th><th>{{t('Price','মূল্য')}}</th><th>{{t('Subscriptions','সাবস্ক্রিপশন')}}</th><th>{{t('Actions','অ্যাকশন')}}</th></tr></thead><tbody>
-@forelse($records as $plan)<tr><td>{{$plan->id}}</td><td><strong>{{$plan->name}}</strong><small>{{$plan->slug}}</small></td><td>{{$plan->category?->name??'—'}}</td><td>{{$plan->currency}} {{number_format($plan->price,2)}} / {{$plan->billing_cycle}}</td><td>{{$plan->subscriptions_count}}</td><td>@if(str_ends_with($plan->slug,'-basic'))<span class="aa-status">{{t('Category managed','ক্যাটাগরি পরিচালিত')}}</span>@else<a class="aa-button sm" href="{{route('authority.admin.businesses.subscriptions.plans.edit',$plan->id)}}">{{t('Edit','সম্পাদনা')}}</a>@endif</td></tr>
-@empty<tr><td colspan="6">{{t('No plans.','কোনো প্ল্যান নেই।')}}</td></tr>@endforelse
-</tbody></table></div><div class="aa-pagination">{{$records->links()}}</div></div>
-@endsection
