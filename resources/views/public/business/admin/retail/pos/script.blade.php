@@ -35,6 +35,13 @@ form.addEventListener('submit',async e=>{
  try{
   const res=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':field('_token').value},body:JSON.stringify(pendingSale)});
   const body=await res.json();
+  if(res.status===202 && body.approval_status==='Pending'){
+   pendingSale=null;lastReceiptUrl=null;
+   $('pos-dialog').close();freezePayment(false);clearCart();
+   field('request_key').value=crypto.randomUUID();
+   alertMsg((body.message || 'Pending approval')+' #'+body.approval_request_id);
+   return;
+  }
   if(res.status===422){pendingSale=null;freezePayment(false);throw Error(Object.values(body.errors||{}).flat()[0]||body.message||words.saleError);}
   if(!res.ok||body.success!==true||!body.request_key||!body.receipt||!body.stocks)throw Error(words.retry);
   pendingSale=null;lastReceiptUrl=body.receipt_url;field('request_key').value=body.request_key;for(const p of catalog){p.stock=Object.prototype.hasOwnProperty.call(body.stocks,String(p.id))?body.stocks[String(p.id)]:0;}

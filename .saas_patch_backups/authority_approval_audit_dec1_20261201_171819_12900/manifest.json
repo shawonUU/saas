@@ -1,0 +1,118 @@
+{
+    "name": "authority_approval_audit_dec1",
+    "files": {
+        "app/Console/Commands/DiagnoseBusinessAudit.php": {
+            "existed": false,
+            "new": "2beb8b48e01bc8af09cd1cff2011358bcc283b7e0e741489dd26b9645dd97d53"
+        },
+        "app/Console/Commands/SyncBusinessApproval.php": {
+            "existed": false,
+            "new": "aa0e4ae671f12584628af7a42d33cea86244f080f9ca0319977ae3b2f72a54ad"
+        },
+        "app/Console/Commands/VerifyBusinessApproval.php": {
+            "existed": false,
+            "new": "03d901b99d4ef7fa23e81de6094031c6c25603d6e3bf849c9e94a0a2e193b009"
+        },
+        "app/Http/Controllers/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalWorkflowController.php": {
+            "existed": false,
+            "new": "71bf8f2afb44ddb74e6ff79472a86ca1e7ce699595e9c5a2e3dbf16ee7d9487c"
+        },
+        "app/Http/Controllers/Public/Business/Admin/Approval/PendingApprovals/PendingApprovalController.php": {
+            "existed": false,
+            "new": "7aca809d1ac2a0d427263684fe8f0a41f1b04669b162c2e2d3b338b06d09b1ef"
+        },
+        "app/Http/Middleware/BusinessApprovalContext.php": {
+            "existed": false,
+            "new": "3d8e04d782c7b16d08b5f989aa7cade520ff9019bb110794f4005c895e5248ac"
+        },
+        "app/Models/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalWorkflow.php": {
+            "existed": false,
+            "new": "a8f56b38167af8918dba6a10eb9edc0c0680687199d1f2452b56a5991f069021"
+        },
+        "app/Models/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalWorkflowStep.php": {
+            "existed": false,
+            "new": "d083fb40633640bd62f1f653cdd356cc6c09f83370affe2b4a4983bbc7ab3b56"
+        },
+        "app/Models/Public/Business/Admin/Approval/PendingApprovals/ApprovalDecision.php": {
+            "existed": false,
+            "new": "9d599e61a1b7767480c4d56d6915c08b2594861324deec1974eff3e765cbd57c"
+        },
+        "app/Models/Public/Business/Admin/Approval/PendingApprovals/ApprovalRequest.php": {
+            "existed": false,
+            "new": "1e1b66ea9b8973470191400108b303f2aaa0184fc3225375c1e4002c88af4d80"
+        },
+        "app/Services/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalRegistry.php": {
+            "existed": false,
+            "new": "eb265b3b414ee8ebb8901f4fc704cb926e7690224949f7fe3fa7a3840bf2a657"
+        },
+        "app/Services/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalTriggerService.php": {
+            "existed": false,
+            "new": "819bd3eff1e33fab8cf4338f465fe53324eb8c804770d8c3ab94f6eef2c287fa"
+        },
+        "app/Services/Public/Business/Admin/Settings/Audit/ActivityLogs/AuditWriteProbe.php": {
+            "existed": false,
+            "new": "329766adea9a8a21bdabb790c5e69165a4f75fcaf563a9721e549367ace8bab5"
+        },
+        "bootstrap/app.php": {
+            "existed": true,
+            "new": "8a43ce591214629185461380c42d65082ff153707c631cd30f7ecf3418a5de78"
+        },
+        "database/migrations/2026_12_01_180001_create_business_approval_workflows.php": {
+            "existed": false,
+            "new": "0eeaed6db5e5b57bd0697f0cbfdfacc7864276a312ea2f0596b8c671be45aea6"
+        },
+        "database/migrations/2026_12_01_180002_register_approval_navigation.php": {
+            "existed": false,
+            "new": "0527370f957b22ccfc7cd4350da402b99c68459b0fa257f0111b2f0237e20076"
+        },
+        "database/migrations/2026_12_01_180003_create_audit_capture_probes.php": {
+            "existed": false,
+            "new": "9f3c4e783f96270ec96e110f9d7c49562277b564afeaa7869369240509b196f2"
+        },
+        "resources/views/authority/admin/authorization/access-control/edit.blade.php": {
+            "existed": true,
+            "new": "965e45fab358cddf21d2d664811925fbc647e4a564bc345ebba80b7b9ac65207"
+        },
+        "resources/views/authority/admin/authorization/access-control/partials/scope-row.blade.php": {
+            "existed": false,
+            "new": "9d122b458fafc3f6dc032d0a15de48c6a39ee5b9421f13dd8737c5ea86bea24d"
+        },
+        "resources/views/authority/admin/authorization/access-control/partials/workspace-styles.blade.php": {
+            "existed": false,
+            "new": "79f21cbea13b7fe890d84f12d2fc242542c09253a2a842115ce41ba7c8e6060e"
+        },
+        "resources/views/public/business/admin/approval/_styles.blade.php": {
+            "existed": false,
+            "new": "bdc68cfde87ccd8513f2bed840f431a75a1737c0e9f9e05c302acc73397520ce"
+        },
+        "resources/views/public/business/admin/approval/approval-workflows/index.blade.php": {
+            "existed": false,
+            "new": "d452f6f6c602ab9cecc9ec48895499f6c7871984a9d7e936c548f40f439e3fee"
+        },
+        "resources/views/public/business/admin/approval/approval-workflows/partials/form-modal.blade.php": {
+            "existed": false,
+            "new": "7f0d451a1629f5985b0d7e9ce3189278168944d408a995a17d9ef8bcbd3f67d1"
+        },
+        "resources/views/public/business/admin/approval/pending-approvals/index.blade.php": {
+            "existed": false,
+            "new": "a6b4044ca78a32444d26da3a15c09aa3d53fd258f99762e1fe6790342c579a70"
+        },
+        "routes/Public/Business/Admin/Approval/ApprovalWorkflows/routes.php": {
+            "existed": false,
+            "new": "0cfbf7189ffb035dba0b0d2aa325028ccb01ab9200a1a9487b2c9e403706bd96"
+        },
+        "routes/Public/Business/Admin/Approval/PendingApprovals/routes.php": {
+            "existed": false,
+            "new": "b9da63abf62703a880d302a7be38899bfc6d0fc9329148ce20b8ebd244a6063c"
+        },
+        "routes/Public/Business/Admin/admin.php": {
+            "existed": true,
+            "new": "55ac9cb7966b09ed75c7d949462773ea4b68368cc1ff0832468fecbc4c0dd6d3"
+        },
+        "tests/Unit/Approval/ApprovalRegistryTest.php": {
+            "existed": false,
+            "new": "d25758bde6cae5a7f4debe69557c76f7504044092fed9d7c399467cbc566bc65"
+        }
+    },
+    "created_at": "2026-12-01T17:18:19+00:00"
+}

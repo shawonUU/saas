@@ -1,0 +1,66 @@
+{
+    "name": "approval_all_scopes_deferred",
+    "files": {
+        "app/Console/Commands/ApprovalCoverageCommand.php": {
+            "existed": false,
+            "new": "e6414bc13c83b7addb926196cbd5fc042c8c6190dce725eb946c989999068fc7"
+        },
+        "app/Http/Controllers/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalWorkflowController.php": {
+            "existed": true,
+            "new": "d82d6048aa90d3e0679d2aeada110c07d1ead203763c51391aca7463ed4d187c"
+        },
+        "app/Http/Controllers/Public/Business/Admin/Approval/PendingApprovals/PendingApprovalController.php": {
+            "existed": true,
+            "new": "90ea02705ae723f6f456c6c4e28ad2477636940d2f48cdb06bc97b762ee1cffc"
+        },
+        "app/Http/Middleware/BusinessApprovalContext.php": {
+            "existed": true,
+            "new": "671db5d71af281f42cacaa7313d9f52163001567341f109cc9c28217b0b9b5bf"
+        },
+        "app/Services/Public/Business/Admin/Approval/ApprovalWorkflows/ApprovalScopeResolver.php": {
+            "existed": false,
+            "new": "5f70ff4d63c496ffe924d1a2a306ddc758d9ea683ba8bfb4ca2fc219e50a3961"
+        },
+        "app/Services/Public/Business/Admin/Approval/ApprovalWorkflows/DeferredApprovalExecutor.php": {
+            "existed": false,
+            "new": "23e5531ab0b78ac24c7fb823c1ba4852a4b836e38c1da7f0888d06feb0ef8593"
+        },
+        "app/Services/Public/Business/Admin/Approval/ApprovalWorkflows/DeferredApprovalService.php": {
+            "existed": false,
+            "new": "5a25ab3ca94545b161a1a89e8d361f7a0842725d15d17f09165501efda8133c8"
+        },
+        "database/migrations/2026_12_01_234001_create_approval_deferred_actions.php": {
+            "existed": false,
+            "new": "8d064acfcbc57b22e395554c60c79298750b5a36935ea8245c39b9da7cdd255d"
+        },
+        "resources/views/public/business/admin/approval/_workflow_styles.blade.php": {
+            "existed": false,
+            "new": "95a697ba52d5f1b41d89471afb0037e2cfb7cc3898545ee258adc4fcf0aec5de"
+        },
+        "resources/views/public/business/admin/approval/approval-workflows/index.blade.php": {
+            "existed": true,
+            "new": "40731bcd9ca3765aa138ce9f0b3b08905003c5a115eb76faeb65bf563bf49fee"
+        },
+        "resources/views/public/business/admin/approval/approval-workflows/partials/form-modal.blade.php": {
+            "existed": true,
+            "new": "91d010eb62900675949aa279add5a31f1fddf4ac0f1eda010ba4fc33b40c9623"
+        },
+        "resources/views/public/business/admin/approval/pending-approvals/index.blade.php": {
+            "existed": true,
+            "new": "6f886b1d33bf25b2c7a4a2a628066624c19084b2ad7648dd47854b7d3bf64fa9"
+        },
+        "resources/views/public/business/admin/retail/pos/script.blade.php": {
+            "existed": true,
+            "new": "b4716c5f0e0a59bbfebed82e821d371d1ebd0dbb568de93e4ced983b92c6e6e4"
+        },
+        "resources/views/public/business/admin/sales/restaurant-pos/script.blade.php": {
+            "existed": true,
+            "new": "2329a2b949f5935256e54506424e05d5eced948c30b7d9af6219d0703adaa554"
+        },
+        "tests/Unit/Approval/ApprovalScopeActionTest.php": {
+            "existed": false,
+            "new": "6851b854dc221bf32402dc64037d2dd01721498fe60f1aaa5634ff3dfc330292"
+        }
+    },
+    "created_at": "2026-12-01T18:20:29+00:00"
+}

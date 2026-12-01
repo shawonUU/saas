@@ -11,14 +11,14 @@
 <dialog class="aa-modal" id="user-add"><div class="aa-modal-head"><h2>{{t('Create Authority User','অথরিটি ইউজার তৈরি')}}</h2><button data-aa-close class="aa-button secondary">×</button></div><form method="post" action="{{route('authority.admin.authorization.users.store')}}">@csrf<div class="aa-modal-body aa-grid">
 <label class="aa-label">Name<input class="aa-field" name="name" required></label><label class="aa-label">Email<input class="aa-field" type="email" name="email" required></label>
 <label class="aa-label">Role<select class="aa-field" name="role_id" required>@foreach($roles as $role)<option value="{{$role->id}}">{{$role->name}}</option>@endforeach</select></label><label class="aa-label">Status<select class="aa-field" name="is_active"><option value="1">Active</option><option value="0">Inactive</option></select></label>
-<label class="aa-label">Password<input class="aa-field" type="password" name="password" minlength="10" required></label><label class="aa-label">Confirm password<input class="aa-field" type="password" name="password_confirmation" minlength="10" required></label>
+<label class="aa-label">Password<input class="aa-field" type="password" name="password" minlength="8" required></label><label class="aa-label">Confirm password<input class="aa-field" type="password" name="password_confirmation" minlength="8" required></label>
 </div><div class="aa-modal-footer"><button class="aa-button">{{t('Create User','ইউজার তৈরি')}}</button></div></form></dialog>
 @foreach($records as $user)@unless($user->is_super_admin)
 <dialog class="aa-modal" id="user-edit-{{$user->id}}"><div class="aa-modal-head"><h2>{{t('Edit User','ইউজার সম্পাদনা')}}</h2><button data-aa-close class="aa-button secondary">×</button></div><form method="post" action="{{route('authority.admin.authorization.users.update',$user->id)}}">@csrf @method('PUT')<div class="aa-modal-body aa-grid">
 <label class="aa-label">Name<input class="aa-field" name="name" value="{{$user->name}}" required></label>
 <label class="aa-label">Role<select class="aa-field" name="role_id" required>@foreach($roles as $role)<option value="{{$role->id}}" @selected((int)$user->role_id===(int)$role->id)>{{$role->name}}</option>@endforeach</select></label>
 <label class="aa-label">Status<select class="aa-field" name="is_active"><option value="1" @selected($user->is_active)>Active</option><option value="0" @selected(!$user->is_active)>Inactive</option></select></label>
-<label class="aa-label">New Password (optional)<input class="aa-field" name="password" type="password" minlength="10"></label><label class="aa-label">Confirm password<input class="aa-field" name="password_confirmation" type="password"></label>
+<label class="aa-label">New Password (optional)<input class="aa-field" name="password" type="password" minlength="8"></label><label class="aa-label">Confirm password<input class="aa-field" name="password_confirmation" type="password"></label>
 </div><div class="aa-modal-footer"><button class="aa-button">{{t('Save changes','সংরক্ষণ')}}</button></div></form></dialog>
 @endunless @endforeach
 @endsection

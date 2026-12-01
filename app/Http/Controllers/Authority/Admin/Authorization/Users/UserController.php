@@ -45,18 +45,82 @@ class UserController extends Controller
         });
         return back()->with('success',t('Authority user created.','অথরিটি ইউজার তৈরি হয়েছে।'));
     }
-    public function update(Request $request, int $record, \App\Services\Authority\Admin\Authorization\Roles\RoleDelegation $delegation)
-    {
-        $user=AuthorityUser::findOrFail($record);
-        abort_if($user->is_super_admin || (int)$user->id===(int)Auth::guard('authority')->id(),403);
-        abort_unless($user->role && $delegation->canAssign(Auth::guard('authority')->user(),$user->role),403);
-        $data=$request->validate(['name'=>['required','string','max:150'],
-            'role_id'=>['required','integer',Rule::exists('authority_roles','id')->where('is_active',true)->whereNull('deleted_at')],
-            'password'=>['nullable','string','min:10','confirmed'],'is_active'=>['required','boolean']]);
-        abort_unless($delegation->canAssign(Auth::guard('authority')->user(),AuthorityRole::findOrFail($data['role_id'])),403);
-        if (empty($data['password'])) unset($data['password']);
-        $user->update($data);
-        return back()->with('success',t('Authority user updated.','অথরিটি ইউজার আপডেট হয়েছে।'));
+    public function update( Request $request, int $record, \App\Services\Authority\Admin\Authorization\Roles\RoleDelegation $delegation) {
+        $actor = Auth::guard('authority')->user();
+
+        abort_unless($actor, 401);
+
+        $user = AuthorityUser::with('role')->findOrFail($record);
+
+        $isSelf = (int) $user->id === (int) $actor->id;
+
+        abort_if(
+            $user->is_super_admin,
+            403,
+            'Super Admin account cannot be modified here.'
+        );
+
+        abort_if(
+            $isSelf,
+            403,
+            'Use your profile settings to update your own account.'
+        );
+
+        $isSuperAdmin = app(
+            \App\Services\Authority\Admin\Authorization\AccessControl\AuthorityAccess::class
+        )->isSuper($actor);
+
+        if (!$isSuperAdmin) {
+            abort_unless(
+                $user->role &&
+                $delegation->canAssign($actor, $user->role),
+                403,
+                'You cannot manage this user role.'
+            );
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'role_id' => [
+                'required',
+                'integer',
+                Rule::exists('authority_roles', 'id')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+            'password' => ['nullable', 'string', 'min:10', 'confirmed'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $newRole = AuthorityRole::findOrFail($data['role_id']);
+
+        abort_unless(
+            $delegation->canAssign($actor, $newRole),
+            403,
+            'You cannot assign this role.'
+        );
+
+        if (empty($data['password'])) {
+            unset($data['password']);
+        }
+
+        DB::transaction(function () use ($user, $data) {
+            $user->update($data);
+
+            if ($user->user_id) {
+                User::whereKey($user->user_id)->update([
+                    'name' => $data['name'],
+                ]);
+            }
+        });
+
+        return back()->with(
+            'success',
+            t(
+                'Authority user updated successfully.',
+                'অথরিটি ইউজার সফলভাবে আপডেট হয়েছে।'
+            )
+        );
     }
     public function destroy(int $record, \App\Services\Authority\Admin\Authorization\Roles\RoleDelegation $delegation)
     {

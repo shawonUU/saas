@@ -415,10 +415,17 @@
         if(busy)return false;
         floorEpoch++;
         if(!pending)pending={action,payload,url:url || route(action),method};
-        busy=true;lastError='';persist();updateControls();alert(words.processing);
+        busy=true;lastError='';let queuedApprovalId=null,queuedApprovalMessage='';persist();updateControls();alert(words.processing);
         try{
             const response=await fetch(pending.url,{method:pending.method,credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':field('_token').value},body:JSON.stringify(pending.payload)});
             let result={};try{result=await response.json();}catch(_){}
+            if(response.status===202 && result.approval_status==='Pending'){
+                queuedApprovalId=result.approval_request_id;
+                queuedApprovalMessage=result.message || 'Pending approval';
+                pending=null;lastError='';dirty=false;
+                if($('rpos-payment').open){activePayment=false;$('rpos-payment').close();}
+                return false;
+            }
             if(!response.ok){
                 if(response.status<500){pending=null;stale=response.status===409;persist();}
                 throw Error(Object.values(result.errors || {}).flat()[0] || result.message || (stale?words.stale:words.failed));
@@ -429,7 +436,7 @@
             if(result.stocks)for(const product of catalog)if(Object.prototype.hasOwnProperty.call(result.stocks,String(product.id)))product.stock=result.stocks[String(product.id)];
             persist();alert(result.message || words.success);return result.order;
         }catch(error){lastError=pending?words.connection:error.message;alert(lastError,true);if(activePayment)$('rpos-payment-error').textContent=lastError;return false;}
-        finally{busy=false;updateControls();renderLines();void refreshTables();}
+        finally{busy=false;if(queuedApprovalId){beginNewOrder(null,field('service_type').value);alert(queuedApprovalMessage+' #'+queuedApprovalId);}updateControls();renderLines();void refreshTables();}
     }
     async function save(send=false){
         if(!canEdit() || !permissions[order?'update':'create']){alert(words.noPermission,true);return false;}

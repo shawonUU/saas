@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 $domain = config('saas.domain');
 
 Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'business.audit.context'])->group(function () {
-    Route::middleware(['portal.auth:business_admin', 'auth.session'])->group(function () {
+    Route::middleware(['portal.auth:business_admin', 'auth.session', 'business.approval.context'])->group(function () {
 
         Route::get('/dashboard', [WorkspaceController::class, 'dashboard'])->name('business.admin.dashboard');
 
@@ -104,6 +104,11 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         Route::prefix('logistics')->name('business.admin.logistics.')->group(function () {
             require __DIR__.'/Logistics/Delivery/DeliveryList/routes.php';
             require __DIR__.'/Logistics/Courier/CourierBooking/routes.php';
+        });
+
+        Route::prefix('approval')->name('business.admin.approval.')->group(function () {
+            require __DIR__.'/Approval/ApprovalWorkflows/routes.php';
+            require __DIR__.'/Approval/PendingApprovals/routes.php';
         });
 
         Route::prefix('authorization')->name('business.admin.authorization.')->group(function () {
