@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('authority.admin.layout')
 @section('content')
 <main class="authority-wrap"><div class="authority-head"><div><small>{{ $mode === 'category' ? t('CATEGORY DEFAULTS','ক্যাটাগরি ডিফল্ট') : t('SHOP OVERRIDES','শপ ওভাররাইড') }}</small><h1>{{ $subject->name }}</h1><p>{{ $mode === 'shop' ? t('Inherit uses category defaults. Override only what is different.','Inherit বাছলে ক্যাটাগরির ডিফল্ট কার্যকর থাকবে।') : t('Select features available to businesses in this category.','এই ক্যাটাগরির শপগুলো যে ফিচার পাবে তা নির্বাচন করুন।') }}</p></div><a class="btn btn-outline" href="{{ route('authority.access.index') }}">{{ t('Back','ফিরুন') }}</a></div>
 <form method="post" action="{{ $mode === 'category' ? route('authority.access.category.save',$subject) : route('authority.access.shop.save',$subject) }}">@csrf @method('PUT')

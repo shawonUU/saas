@@ -18,21 +18,18 @@ Route::domain('admin.'.$domain)->middleware('business.audit.context')->name('aut
     Route::get('/login', [AuthorityAuthController::class, 'loginForm'])->name('login');
     Route::post('/login', [AuthorityAuthController::class, 'login'])->middleware('throttle:5,1')->name('login.post');
     Route::middleware(['portal.auth:authority', 'auth.session'])->group(function () {
-        Route::get('/dashboard', fn () => view('portals.dashboard', [
-            'title' => 'SaaS Authority', 'user' => Auth::guard('authority')->user(),
-            'subtitle' => t('Platform authority dashboard', 'প্ল্যাটফর্ম অথরিটি ড্যাশবোর্ড'),
-            'logoutUrl' => route('authority.logout'), 'links' => [[t('Manage modules & menus', 'মডিউল ও মেনু পরিচালনা'), route('authority.features.index')], [t('Category and shop access', 'ক্যাটাগরি ও শপ অ্যাক্সেস'), route('authority.access.index')], [t('Global permissions', 'গ্লোবাল পারমিশন'), route('authority.authorization.permissions.index')], [t('Audit Logs','অডিট লগ'), route('authority.audit.index')]],
-        ]))->name('dashboard');
-        Route::get('/features', [FeatureController::class, 'index'])->name('features.index');
-        Route::get('/audit-logs', [\App\Http\Controllers\Authority\Settings\Audit\ActivityLogs\ActivityLogController::class, 'index'])->name('audit.index');
-        Route::post('/features/{type}', [FeatureController::class, 'store'])->name('features.store');
-        Route::put('/features/{type}/{id}', [FeatureController::class, 'update'])->name('features.update');
-        Route::delete('/features/{type}/{id}', [FeatureController::class, 'destroy'])->name('features.destroy');
-        Route::get('/access', [FeatureAccessController::class, 'categories'])->name('access.index');
-        Route::get('/access/category/{category}', [FeatureAccessController::class, 'category'])->name('access.category');
-        Route::put('/access/category/{category}', [FeatureAccessController::class, 'saveCategory'])->name('access.category.save');
-        Route::get('/access/shop/{business}', [FeatureAccessController::class, 'shop'])->name('access.shop');
-        Route::put('/access/shop/{business}', [FeatureAccessController::class, 'saveShop'])->name('access.shop.save');
+        Route::get('/dashboard', [\App\Http\Controllers\Authority\Admin\Dashboard\Overview\DashboardController::class,'index'])->middleware('authority.access:dashboard,overview')->name('dashboard');
+        Route::get('/no-access',fn()=>view('authority.admin.no-access'))->name('admin.no-access');
+        Route::get('/features', [FeatureController::class, 'index'])->middleware('authority.access:business-navigation,features')->name('features.index');
+        Route::get('/audit-logs', [\App\Http\Controllers\Authority\Settings\Audit\ActivityLogs\ActivityLogController::class, 'index'])->middleware('authority.access:audit,activity-logs')->name('audit.index');
+        Route::post('/features/{type}', [FeatureController::class, 'store'])->middleware('authority.access:business-navigation,features,-,create')->name('features.store');
+        Route::put('/features/{type}/{id}', [FeatureController::class, 'update'])->middleware('authority.access:business-navigation,features,-,update')->name('features.update');
+        Route::delete('/features/{type}/{id}', [FeatureController::class, 'destroy'])->middleware('authority.access:business-navigation,features,-,delete')->name('features.destroy');
+        Route::get('/access', [FeatureAccessController::class, 'categories'])->middleware('authority.access:businesses,business-access,category-access')->name('access.index');
+        Route::get('/access/category/{category}', [FeatureAccessController::class, 'category'])->middleware('authority.access:businesses,business-access,category-access')->name('access.category');
+        Route::put('/access/category/{category}', [FeatureAccessController::class, 'saveCategory'])->middleware('authority.access:businesses,business-access,category-access,update')->name('access.category.save');
+        Route::get('/access/shop/{business}', [FeatureAccessController::class, 'shop'])->middleware('authority.access:businesses,business-access,business-overrides')->name('access.shop');
+        Route::put('/access/shop/{business}', [FeatureAccessController::class, 'saveShop'])->middleware(['authority.access:businesses,business-access,business-overrides,update','authority.extra:business.access.override'])->name('access.shop.save');
         Route::post('/logout', [AuthorityAuthController::class, 'logout'])->name('logout');
     });
 });

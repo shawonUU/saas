@@ -8,8 +8,8 @@ class AuthorityUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = strtolower(trim((string)env('AUTHORITY_SEED_EMAIL', '')));
-        $password = (string) env('AUTHORITY_SEED_PASSWORD', '');
+        $email = strtolower(trim((string)config('saas.authority_seed_email', '')));
+        $password = (string) config('saas.authority_seed_password', '');
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
             throw new \RuntimeException('Set AUTHORITY_SEED_EMAIL and a unique AUTHORITY_SEED_PASSWORD (8+ characters) in .env.');
         }

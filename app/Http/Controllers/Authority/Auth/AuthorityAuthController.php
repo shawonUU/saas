@@ -10,7 +10,7 @@ class AuthorityAuthController extends Controller
 {
     public function loginForm()
     {
-        if (Auth::guard('authority')->check()) return redirect()->route('authority.dashboard');
+        if (Auth::guard('authority')->check()) return redirect()->to(app(\App\Services\Authority\Admin\Settings\NavigationManagement\AuthorityNavigation::class)->landing(Auth::guard('authority')->user()));
         return view('authority.auth.login', ['title' => 'SaaS Authority', 'action' => route('authority.login.post'), 'registerUrl' => null, 'forgotUrl' => route('authority.password.request')]);
     }
 
@@ -20,7 +20,7 @@ class AuthorityAuthController extends Controller
         $data['email'] = strtolower(trim($data['email']));
         if (Auth::guard('authority')->attempt([...$data, 'approval_status' => 'Approved', 'is_active' => true])) {
             $request->session()->regenerate();
-            return redirect()->route('authority.dashboard');
+            return redirect()->to(app(\App\Services\Authority\Admin\Settings\NavigationManagement\AuthorityNavigation::class)->landing(Auth::guard('authority')->user()));
         }
         return back()->withErrors(['email' => 'Invalid email, password or inactive account.'])->onlyInput('email');
     }

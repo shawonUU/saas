@@ -12,14 +12,22 @@ class PermissionController extends Controller
 {
     public function index(Request $request)
     {
-        $search = trim(mb_substr((string) $request->query('search', ''), 0, 100));
-        $status = (string) $request->query('status', '');
-        $query = BusinessPermission::with(['module','menu','childMenu']);
-        if ($search !== '') $query->where(fn ($q) => $q->where('name','like','%'.$search.'%')->orWhere('key','like','%'.$search.'%'));
-        if (in_array($status,['0','1'],true)) $query->where('is_active', $status === '1');
-        $records = $query->latest('id')->paginate(20)->withQueryString();
-        $modules = Module::with('menus.children')->orderBy('sort_order')->get();
-        return view('authority.admin.authorization.permissions.index', compact('records','modules','search','status'));
+        $query=BusinessPermission::with(['module','menu','childMenu'])->latest('id');
+        $list=app(\App\Services\Authority\Admin\Shared\Lists\AuthorityListService::class);
+        $list->filter($query,$request,[
+            'id'=>['number','id'],'name'=>['textAny',['name','key']],
+            'hierarchy'=>['relations',[['module','name'],['menu','name'],['childMenu','name']]],
+            'status'=>['bool','is_active']
+        ]);
+        if($response=$list->export($query,$request,[
+            'id'=>['label'=>'ID'],'name'=>['label'=>'Permission'],'key'=>['label'=>'Key'],
+            'module.name'=>['label'=>'Module'],'menu.name'=>['label'=>'Menu'],
+            'childMenu.name'=>['label'=>'Child Menu'],'is_active'=>['label'=>'Active']
+        ],'Global Business Permissions'))return $response;
+        $records=$query->paginate($list->perPage($request,20))->withQueryString();
+        $modules=Module::with('menus.children')->orderBy('sort_order')->get();
+        $search='';$status='';
+        return view('authority.admin.authorization.permissions.index',compact('records','modules','search','status'));
     }
 
     private function data(Request $request, ?BusinessPermission $permission = null): array

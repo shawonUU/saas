@@ -11,7 +11,7 @@ class FeatureController extends Controller
     private const CLASSES = ['module' => Module::class,'menu' => Menu::class,'child' => ChildMenu::class];
     public function index()
     {
-        return view('portals.authority-features', [
+        return view('authority.admin.business-navigation.index', [
             'modules' => Module::with('menus.children')->orderBy('sort_order')->get(),
         ]);
     }

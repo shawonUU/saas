@@ -13,7 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['business.resolve' => ResolveBusiness::class, 'business.audit.context' => BusinessAuditContext::class, 'portal.auth' => PortalAuth::class]);
+        $middleware->alias(['business.resolve' => ResolveBusiness::class, 'business.audit.context' => BusinessAuditContext::class, 'portal.auth' => PortalAuth::class, 'authority.access' => \App\Http\Middleware\AuthorityAccess::class, 'authority.extra' => \App\Http\Middleware\AuthorityExtraPermission::class]);
         $middleware->validateCsrfTokens(except: ['payments/sslcommerz/callback']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

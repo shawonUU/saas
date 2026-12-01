@@ -1,0 +1,62 @@
+<?php
+namespace App\Http\Controllers\Authority\Admin\Authorization\Users;
+use App\Http\Controllers\Controller;
+use App\Models\AuthorityUser;
+use App\Models\User;
+use App\Models\Authority\Admin\Authorization\Roles\AuthorityRole;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class UserController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query=AuthorityUser::with('role');
+        if ($request->filled('search')) $query->where(fn($q)=>$q->where('name','like','%'.mb_substr($request->query('search'),0,100).'%')
+            ->orWhere('email','like','%'.mb_substr($request->query('search'),0,100).'%'));
+        return view('authority.admin.authorization.users.index',[
+            'records'=>$query->orderBy('id')->paginate(15)->withQueryString(),
+            'roles'=>AuthorityRole::where('is_active',true)->orderBy('name')->get(),
+        ]);
+    }
+    public function store(Request $request, \App\Services\Authority\Admin\Authorization\Roles\RoleDelegation $delegation)
+    {
+        $data=$request->validate([
+            'name'=>['required','string','max:150'], 'email'=>['required','email','max:255',Rule::unique('authority_users','email'),Rule::unique('users','email')],
+            'role_id'=>['required','integer',Rule::exists('authority_roles','id')->where('is_active',true)->whereNull('deleted_at')],
+            'password'=>['required','string','min:10','confirmed'], 'is_active'=>['required','boolean'],
+        ]);
+        abort_unless($delegation->canAssign(Auth::guard('authority')->user(),AuthorityRole::findOrFail($data['role_id'])),403);
+        $data['email']=strtolower(trim($data['email']));
+        DB::transaction(function () use ($data) {
+            $global=User::create(['name'=>$data['name'],'email'=>$data['email'],'approval_status'=>'Approved','is_active'=>true]);
+            AuthorityUser::create(['user_id'=>$global->id, 'name'=>$data['name'],'email'=>$data['email'],
+                'role_id'=>$data['role_id'],'password'=>$data['password'], 'is_active'=>(bool)$data['is_active'],
+                'is_super_admin'=>false,'approval_status'=>'Approved','email_verified_at'=>null]);
+        });
+        return back()->with('success',t('Authority user created.','অথরিটি ইউজার তৈরি হয়েছে।'));
+    }
+    public function update(Request $request, int $record, \App\Services\Authority\Admin\Authorization\Roles\RoleDelegation $delegation)
+    {
+        $user=AuthorityUser::findOrFail($record);
+        abort_if($user->is_super_admin || (int)$user->id===(int)Auth::guard('authority')->id(),403);
+        abort_unless($user->role && $delegation->canAssign(Auth::guard('authority')->user(),$user->role),403);
+        $data=$request->validate(['name'=>['required','string','max:150'],
+            'role_id'=>['required','integer',Rule::exists('authority_roles','id')->where('is_active',true)->whereNull('deleted_at')],
+            'password'=>['nullable','string','min:10','confirmed'],'is_active'=>['required','boolean']]);
+        abort_unless($delegation->canAssign(Auth::guard('authority')->user(),AuthorityRole::findOrFail($data['role_id'])),403);
+        if (empty($data['password'])) unset($data['password']);
+        $user->update($data);
+        return back()->with('success',t('Authority user updated.','অথরিটি ইউজার আপডেট হয়েছে।'));
+    }
+    public function destroy(int $record, \App\Services\Authority\Admin\Authorization\Roles\RoleDelegation $delegation)
+    {
+        $user=AuthorityUser::findOrFail($record);
+        abort_if($user->is_super_admin || (int)$user->id===(int)Auth::guard('authority')->id(),403);
+        abort_unless($user->role && $delegation->canAssign(Auth::guard('authority')->user(),$user->role),403);
+        $user->update(['is_active'=>false]);
+        return back()->with('success',t('Authority user deactivated.','অথরিটি ইউজার নিষ্ক্রিয় হয়েছে।'));
+    }
+}

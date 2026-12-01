@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('authority.admin.layout')
 @section('content')
 <main class="authority-wrap">
     <div class="authority-head"><div><small>{{ t('SAAS AUTHORITY','SaaS অথরিটি') }}</small><h1>{{ t('Modules, menus & pages','মডিউল, মেনু ও পেজ') }}</h1><p>{{ t('Manage the navigation tree used by every business.','সব শপের নেভিগেশন তালিকা এখানে নিয়ন্ত্রণ করুন।') }}</p></div><a class="btn btn-outline" href="{{ route('authority.access.index') }}">{{ t('Category / shop access','ক্যাটাগরি / শপ অ্যাক্সেস') }}</a></div>

@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('authority.admin.layout')
 @section('content')
 <main class="authority-wrap"><div class="authority-head"><div><small>{{ t('SAAS AUTHORITY','SaaS অথরিটি') }}</small><h1>{{ t('Business access control','বিজনেস অ্যাক্সেস কন্ট্রোল') }}</h1><p>{{ t('Set category defaults and optional shop-specific changes.','ক্যাটাগরির ডিফল্ট ও নির্দিষ্ট শপের পরিবর্তন পরিচালনা করুন।') }}</p></div><a href="{{ route('authority.features.index') }}" class="btn">{{ t('Manage menu tree','মেনু তালিকা') }}</a></div>
 <div class="ws-card"><h2>{{ t('Categories','ক্যাটাগরি') }}</h2><div class="authority-lines">@foreach($categories as $category)<a href="{{ route('authority.access.category',$category) }}"><span>{{ navName($category) }}</span><span>{{ t('Configure access','অ্যাক্সেস নির্ধারণ') }} →</span></a>@endforeach</div></div>

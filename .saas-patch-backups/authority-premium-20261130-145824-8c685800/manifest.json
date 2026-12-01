@@ -1,0 +1,94 @@
+{
+    "app/Http/Controllers/Authority/Admin/Businesses/Subscriptions/Plans/PlanController.php": {
+        "before": "fb1527b0ec3848c087316f5a84082a0d502a22deda96a5739e378b948e2a1fbf",
+        "after": "d135ffa6e83e4104cc914cb2af4f519fd8c6d0f68fd5ea19472f79ba0c978adc"
+    },
+    "app/Http/Controllers/Authority/FeatureController.php": {
+        "before": "9f1bba7a3ab4851528fa7c842c13b9c5c45bf64f5c9b3e430dd0f895c4c9440d",
+        "after": "47a484be6a5bc0c4ed639ec2c40f5a976b39931a54e586ecf35d742934e47d73"
+    },
+    "config/saas.php": {
+        "before": "471c7e245fd27ad31c75f69e45107d6748b9fafea80c5ef51d12ad22cc369ef5",
+        "after": "0d566a3af42d9c8e8f4d2e9ebdf27b1697fdb7dafacf2ea45d246ba81bf5af42"
+    },
+    "database/seeders/AuthorityAdminSeeder.php": {
+        "before": "7831b01c52e790dc6523b32e48c0d8b3f32604f2e111199b3abb79d027ecff0c",
+        "after": "9f47304f35589d88e6549acb33b1089b341898f412c8de32daefe11a120252bf"
+    },
+    "database/seeders/AuthorityUserSeeder.php": {
+        "before": "c0101b6e838106c42127690a231d058c06d788cdfec68f0f6b1946f94991c05a",
+        "after": "4eff2b49299b118b7160eb4ee4cb3978fa65b4f8fb62dd157943ef9e3d421db7"
+    },
+    "resources/views/authority/admin/authorization/extra-permissions/index.blade.php": {
+        "before": "06f3ebe135b342d52ac5ef1493fc5eeeafccf7186b2b6623446f8ef38358f5a4",
+        "after": "cdda9a489a00cb3cce76e6fff151e36a0b1a044abbd2f930c2b30f3c94034015"
+    },
+    "resources/views/authority/admin/authorization/permissions/index.blade.php": {
+        "before": "f027914b978ecf115bb2ad2a0f43e6024c46996075410dcbb79c6ce3abe8af8c",
+        "after": "405fa48e3f7b89f099c12e35f3dd36dbe7ebfdbcf236fcdecb448a3c18f80cc5"
+    },
+    "resources/views/authority/admin/authorization/permissions/partials/fields.blade.php": {
+        "before": null,
+        "after": "060dcdc5fbfee1070336afaa2274a5120909f2d0b868dded58db4f6438595c6c"
+    },
+    "resources/views/authority/admin/authorization/roles/index.blade.php": {
+        "before": "cdbe60fbaaecee29c328b119bf285cbae2e51fb19df9e6ced9c4b92d7cb6ab97",
+        "after": "b87c7098f42573b93675a2937fa0b1c10a32f0f5f558ef7d32af67ea8bc13578"
+    },
+    "resources/views/authority/admin/authorization/users/index.blade.php": {
+        "before": "3cd4e44e8a232071e759975594a20c760fe0da41702ccb81e4d92b48b3e60044",
+        "after": "a467d7de72aa4c7a8499691a647011a09480c946aed2a8a1a62649f58e729468"
+    },
+    "resources/views/authority/admin/business-navigation/index.blade.php": {
+        "before": null,
+        "after": "85ca08ef7beb421d1244c1a288cc2478d8b24ed31393935f46f93f80c16b7307"
+    },
+    "resources/views/authority/admin/business-navigation/partials/feature-fields.blade.php": {
+        "before": null,
+        "after": "fe21d5bddbfb79bea7499e07fe06c5cd46851c564de6cfe7b1a5e97d46758d59"
+    },
+    "resources/views/authority/admin/businesses/categories/index.blade.php": {
+        "before": "227c81cec4708d26ce45554d1f5a00b7617eccc7787b97a519974df79729ad4d",
+        "after": "ca328d283c1d59e44583d64efaf2747c10ca66803f383aa934af299c67d20f3d"
+    },
+    "resources/views/authority/admin/businesses/directory/index.blade.php": {
+        "before": "bace45af74f140fa2d989605e0530120d55c20177a9113bfe76e15cdf004395b",
+        "after": "e475b9509999c005f2773e7d5249c45f4e7226cddfa354f0593bdd1f9b5c9e34"
+    },
+    "resources/views/authority/admin/businesses/subscriptions/plans/index.blade.php": {
+        "before": "1dd426f93422535145afc387764ad7deee1422f7b8df6476d60121c29499a130",
+        "after": "81ab419a0c36eff12522d75fe8a5db80e8af9710e14c1967c38e7407c3f51fb4"
+    },
+    "resources/views/authority/admin/businesses/subscriptions/plans/partials/form-fields.blade.php": {
+        "before": null,
+        "after": "208f2dbbd8f02b24d88bd4b272debf6df83fbc84836476721601930aadc61c30"
+    },
+    "resources/views/authority/admin/dashboard/overview/index.blade.php": {
+        "before": "2e7f3e9236b27d336e56f5fce9b6019dcf7a8d4c22a7a3518f1d72d201f46249",
+        "after": "1ac3ddb1668106a1daed24a817bd433631ff4b8c2a8ff7698a2a4bd5e4ad9c75"
+    },
+    "resources/views/authority/admin/layout.blade.php": {
+        "before": "a7c90fa7e7507aee5331a073ec89c389a6dd6fba40aaa12e43c54d52a505bd62",
+        "after": "7f247f617c7b88c2e34aac9d8d0def96c7a2e9d8d2e8956bbb1cb785f993aeb9"
+    },
+    "resources/views/authority/admin/navigation-management/child-menus/index.blade.php": {
+        "before": "9762b3be05b12ce22a69d2d11026e22527f76e6eff02e52a543cda595b71493a",
+        "after": "5b6b5e8e678a93f74534946637ad4f87da77eef79d9641f300b614661c73f24c"
+    },
+    "resources/views/authority/admin/navigation-management/menus/index.blade.php": {
+        "before": "2cdacedfb4cefbf4dbf38213a6fcc77321d88353f617582cf5af52bfd9cbdd2d",
+        "after": "5928d9297052f8f74f177a3951a91d9c923bf9cdee76057fb193ff68bc41fd00"
+    },
+    "resources/views/authority/admin/navigation-management/modules/index.blade.php": {
+        "before": "e1416c387e561ef578f800e6a0031abdfe1fd17937e23e4af8cd17279319855f",
+        "after": "a66316d3bb00aee688040db6e2b0c176d95282cfad224e44277f5413f954b223"
+    },
+    "resources/views/authority/admin/partials/styles.blade.php": {
+        "before": "25a9e4bf6a860b2bd1310e5af1058f4407edd62a1360eff98e5c533eb49d35b7",
+        "after": "1edc0cbeb8baf5780bb9118fa870f2b8d15d16009dc3ac0f7c1e85d0f31e05f3"
+    },
+    "tests/Feature/Authority/AuthoritySeederFullAccessTest.php": {
+        "before": null,
+        "after": "7e88361ed968cf655a1ae87691265b6edb7440ac7eb57fc0ceb65c016c9862eb"
+    }
+}

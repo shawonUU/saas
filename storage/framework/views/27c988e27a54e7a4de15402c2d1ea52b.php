@@ -5,4 +5,4 @@
 </main>
 <?php $__env->stopSection(); ?>
 
-<?php echo $__env->make('layouts.portal', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\saas-backend\resources\views/portals/authority-categories.blade.php ENDPATH**/ ?>
+<?php echo $__env->make('authority.admin.layout', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\saas-backend\resources\views/portals/authority-categories.blade.php ENDPATH**/ ?>
