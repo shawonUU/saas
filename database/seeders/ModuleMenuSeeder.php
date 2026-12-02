@@ -41,12 +41,12 @@ class ModuleMenuSeeder extends Seeder
                 ['kitchen-stations','Kitchen Stations','কিচেন স্টেশন','chef-hat',[]],
             ]],
             ['sales','Sales','বিক্রয়','shopping-cart',[
-                ['orders','Orders','অর্ডার','receipt',[[ 'order-list','Order List','অর্ডার তালিকা',null],['new-order','New Order','নতুন অর্ডার',null],['order-details','Order Details','অর্ডারের বিবরণ',null]]],
+                ['orders','Orders','অর্ডার','receipt',[]],
                 ['retail-pos','POS','পস','pos',[]],
                 ['restaurant-pos','POS','পস','pos',[]],
-                ['quotations','Quotations','কোটেশন','file-text',[[ 'quotation-list','Quotation List','কোটেশন তালিকা',null],['new-quotation','New Quotation','নতুন কোটেশন',null]]],
-                ['invoices','Sales Invoices','বিক্রয় ইনভয়েস','file-check',[[ 'invoice-list','Invoice List','ইনভয়েস তালিকা',null],['new-invoice','New Invoice','নতুন ইনভয়েস',null]]],
-                ['returns','Sales Returns','বিক্রয় রিটার্ন','undo-2',[[ 'return-list','Return List','রিটার্ন তালিকা',null],['new-return','New Return','নতুন রিটার্ন',null]]],
+                ['quotations','Quotations','কোটেশন','file-text',[]],
+                ['invoices','Sales Invoices','বিক্রয় ইনভয়েস','file-check',[]],
+                ['returns','Sales Returns','বিক্রয় রিটার্ন','undo-2',[]],
                 ['discounts','Discounts','ডিসকাউন্ট','badge-percent',[[ 'coupons','Coupons','কুপন',null],['price-rules','Price Rules','মূল্যছাড়ের নিয়ম',null]]],
                 ['reports','Sales Reports','বিক্রয় রিপোর্ট','chart-bar',[[ 'sales-summary','Sales Summary','বিক্রয় সারাংশ',null]]],
                 ['settings','Settings','সেটিংস','settings',[[ 'general-settings','General Settings','সাধারণ সেটিংস',null], [ 'pos-settings','POS Settings','পস সেটিংস',null]]]
@@ -56,10 +56,10 @@ class ModuleMenuSeeder extends Seeder
                 ['movements','Stock Movements','স্টক মুভমেন্ট','arrow-left-right',[[ 'stock-transfer','Stock Transfer','স্টক ট্রান্সফার',null],['stock-adjustment','Stock Adjustment','স্টক সমন্বয়',null],['stock-count','Stock Count','স্টক গণনা',null],['ingredient-consumption','Ingredient Consumption','উপকরণ ব্যবহার',null],['wastage','Wastage','অপচয়',null]]],
             ]],
             ['purchase','Purchase','ক্রয়','shopping-bag',[
-                ['requisitions','Requisitions','রিকুইজিশন','clipboard-list',[[ 'requisition-list','Requisition List','রিকুইজিশন তালিকা',null],['new-requisition','New Requisition','নতুন রিকুইজিশন',null]]],
-                ['purchase-orders','Purchase Orders','ক্রয় আদেশ','file-plus',[[ 'po-list','PO List','ক্রয় আদেশ তালিকা',null],['new-po','New PO','নতুন ক্রয় আদেশ',null]]],
-                ['receiving','Goods Receiving','পণ্য গ্রহণ','package-check',[[ 'grn-list','GRN List','পণ্য গ্রহণ তালিকা',null],['new-grn','New GRN','নতুন পণ্য গ্রহণ',null]]],
-                ['purchase-returns','Purchase Returns','ক্রয় রিটার্ন','rotate-ccw',[[ 'purchase-return-list','Return List','রিটার্ন তালিকা',null]]]
+                ['requisitions','Requisitions','রিকুইজিশন','clipboard-list',[]],
+                ['purchase-orders','Purchase Orders','ক্রয় আদেশ','file-plus',[]],
+                ['receiving','Goods Receiving','পণ্য গ্রহণ','package-check',[]],
+                ['purchase-returns','Purchase Returns','ক্রয় রিটার্ন','rotate-ccw',[]]
             ]],
             ['finance','Accounts & Finance','হিসাব ও অর্থব্যবস্থা','landmark',[
                 ['chart-of-accounts','Chart of Accounts','হিসাবের খাতসমূহ','list-tree',[[ 'account-list','Account List','হিসাবের খাত তালিকা',null],['account-groups','Account Groups','হিসাবের গ্রুপ',null]]],
