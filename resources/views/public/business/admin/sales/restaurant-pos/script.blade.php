@@ -6,11 +6,13 @@
     const $ = id => document.getElementById(id), form = $('rpos-form'), field = name => form.elements.namedItem(name), paymentForm = $('rpos-payment-form'), payField = name => paymentForm.elements.namedItem(name);
     const catalog = {{ \Illuminate\Support\Js::from($catalog) }}, routes = {{ \Illuminate\Support\Js::from($routes) }}, permissions = {{ \Illuminate\Support\Js::from($permissions) }}, initialOrder = {{ \Illuminate\Support\Js::from($selectedOrder ?? null) }}, initialOpen = {{ \Illuminate\Support\Js::from($openOrders) }}, modifiers = {{ \Illuminate\Support\Js::from($modifiers->map(fn($modifier)=>['id'=>$modifier->id,'product_id'=>$modifier->product_id,'name'=>t($modifier->name,$modifier->name_bn),'price'=>(float)$modifier->price])->values()) }};
     const reservation = {{ \Illuminate\Support\Js::from(isset($reservation) && $reservation ? ['id'=>$reservation->id,'dining_table_id'=>$reservation->dining_table_id,'guest_count'=>$reservation->guest_count,'customer_name'=>$reservation->customer_name,'customer_phone'=>$reservation->customer_phone] : null) }}, initialTable = {{ \Illuminate\Support\Js::from((int)request('table',0)) }};
-    const locale = {{ \Illuminate\Support\Js::from(session('portal_lang','en')) }}, storageKey = {{ \Illuminate\Support\Js::from('restaurant-pos-'.$business->id.'-'.$user->id) }};
+    const locale = {{ \Illuminate\Support\Js::from(session('portal_lang','en')) }}, branchContext = {{ (int)request()->attributes->get('current_branch')?->id }}, warehouseContext = {{ (int)$warehouse->id }}, storageKey = {{ \Illuminate\Support\Js::from('restaurant-pos-'.$business->id.'-'.$user->id.'-branch-'.(request()->attributes->get('current_branch')?->id).'-warehouse-'.$warehouse->id) }};
     const initialFloor = {{ \Illuminate\Support\Js::from($tableState ?? ['tables'=>[]]) }};
     const posSettings = {{ \Illuminate\Support\Js::from($posSettings ?? ['kitchen_mode'=>'optional','auto_send_to_kitchen'=>false,'default_service'=>'takeaway']) }}, popularIds = {{ \Illuminate\Support\Js::from($popularVariantIds ?? []) }};
+    const billApprovalRequired = {{ \Illuminate\Support\Js::from($billApprovalRequired ?? false) }};
     const defaultService = ['takeaway','dine_in','delivery'].includes(posSettings.default_service)?posSettings.default_service:'takeaway', popularRank = new Map(popularIds.map((id,index)=>[String(id),index]));
     const words = {{ \Illuminate\Support\Js::from([
+        'approvalPending'=>t('Pending approval','অনুমোদনের অপেক্ষায়'),'approvalRejected'=>t('Rejected','প্রত্যাখ্যাত'),'approvalCancelled'=>t('Approval cancelled','অনুমোদন বাতিল'),'submitApproval'=>t('Submit for approval','অনুমোদনের জন্য পাঠান'),'noAdvance'=>t('Do not collect payment before approval.','অনুমোদনের আগে পেমেন্ট গ্রহণ করবেন না।'),
         'new'=>t('New order','নতুন অর্ডার'),'draft'=>t('Draft','খসড়া'),'confirmed'=>t('Billed','বিল হয়েছে'),'cancelled'=>t('Cancelled','বাতিল'),'queued'=>t('Queued','অপেক্ষমাণ'),'preparing'=>t('Preparing','প্রস্তুত হচ্ছে'),'ready'=>t('Ready','প্রস্তুত'),'served'=>t('Served','পরিবেশিত'),'void'=>t('Voided','বাতিল'),
         'noFoods'=>t('No matching food found.','কোনো খাবার পাওয়া যায়নি।'),'empty'=>t('Select food to start this order.','অর্ডার শুরু করতে খাবার নির্বাচন করুন।'),'foods'=>t('items','টি খাবার'),'remove'=>t('Remove','সরান'),'voidItem'=>t('Void item','আইটেম বাতিল'),'notes'=>t('Kitchen note','কিচেন নোট'),'options'=>t('Notes & modifiers','নোট ও অতিরিক্ত উপাদান'),'quantity'=>t('Quantity','পরিমাণ'),'unavailable'=>t('Currently unavailable','বর্তমানে পাওয়া যাচ্ছে না'),
         'noPermission'=>t('You do not have permission for this action.','এই কাজের অনুমতি আপনার নেই।'),'invalid'=>t('Check the order details.','অর্ডারের তথ্য যাচাই করুন।'),'table'=>t('Select a table for dine-in.','ডাইন-ইনের জন্য টেবিল নির্বাচন করুন।'),'noItems'=>t('Add at least one food item.','কমপক্ষে একটি খাবার যোগ করুন।'),'saveFirst'=>t('Save the order first.','প্রথমে অর্ডার সংরক্ষণ করুন।'),'saving'=>t('Saving…','সংরক্ষণ হচ্ছে…'),'saved'=>t('Saved','সংরক্ষিত'),'unsaved'=>t('Unsaved changes · stored on this device','অসংরক্ষিত পরিবর্তন · এই ডিভাইসে রাখা আছে'),'restored'=>t('Your unsent draft has been restored.','আপনার অসম্পূর্ণ খসড়া ফেরত আনা হয়েছে।'),
@@ -34,6 +36,7 @@
     const number = value => Number(value || 0).toLocaleString(locale==='bn'?'bn-BD':'en-BD',{maximumFractionDigits:3});
     const tableName = table => locale==='bn'?(table.name_bn || table.name):table.name;
     const areaName = table => locale==='bn'?(table.area_name_bn || table.area_name):table.area_name;
+    const workspaceUrl = (params={}) => {const u=new URL(routes.index,location.href);u.searchParams.set('warehouse_id',String(warehouseContext));for(const [k,v] of Object.entries(params))if(v!=null)u.searchParams.set(k,String(v));return u.toString();};
     const route = (action,item) => routes[action].replace('__ORDER__',String(order?.id || '')).replace('__ITEM__',String(item || ''));
     const element = (tag,className,text) => { const node=document.createElement(tag); if(className)node.className=className; if(text!==undefined)node.textContent=String(text); return node; };
     function decorativeIcon(name,className=''){
@@ -47,12 +50,14 @@
     const button = (text,className,handler) => { const node=element('button',className,text); node.type='button'; node.addEventListener('click',handler); return node; };
     const alert = (message,error=false) => { $('rpos-alert').textContent=message || ''; $('rpos-alert').hidden=!message; $('rpos-alert').className='rpos-alert '+(error?'error':'success'); };
     const fields = ['service_type','dining_table_id','guest_count','customer_id','customer_name','customer_phone','customer_address','restaurant_notes','discount','coupon_code','tax_id','shipping'];
-    const canEdit = () => !order || order.status==='draft';
+    const canEdit = () => !order || (order.status==='draft' && order.can_edit!==false);
+    const billNeedsApproval = () => billApprovalRequired && (!order || order.status==='draft');
+    const isManagedDraft = () => order?.status==='draft' && order?.posting_status==='not_posted';
     const workflow = () => order?.workflow || posSettings;
     const paymentState = candidate => candidate.status==='confirmed' && Number(candidate.due)<=.009?'fullyPaid':Number(candidate.paid || 0)+Number(candidate.credited || 0)>.009?'partial':'unpaid';
-    const payButtonText = () => field('service_type').value==='takeaway'?words.payNew:order?.status==='confirmed'?words.receive:words.pay;
+    const payButtonText = () => billNeedsApproval()?words.submitApproval:field('service_type').value==='takeaway'?words.payNew:order?.status==='confirmed'?words.receive:words.pay;
     const snapshot = () => {
-        const data={request_key:requestKey,version:order?.version,reservation_id:reservationId};
+        const data={request_key:requestKey,version:order?.version,reservation_id:reservationId,warehouse_id:order?.warehouse_id || warehouseContext,branch_context_id:branchContext};
         for(const name of fields)data[name]=field(name).value;
         if(data.service_type!=='dine_in')data.dining_table_id=null;
         if(data.service_type!=='delivery')data.shipping=0;
@@ -75,6 +80,7 @@
     }
     function finishPayment(candidate,payload){
         activePayment=false;$('rpos-payment').close();
+        if(candidate.status==='draft' && candidate.posting_status==='not_posted')alert(words.approvalPending+' · '+words.noAdvance);
         if(candidate.status==='confirmed' && Number(candidate.due)<=.009){
             lastSale={id:candidate.id,order_no:candidate.order_no,total:candidate.total,change:candidate.change};
             try{localStorage.setItem(storageKey+'-last-sale',JSON.stringify(lastSale));}catch(_){}
@@ -175,7 +181,7 @@
         field('service_type').value=service;
         if(tableId){field('dining_table_id').value=String(tableId);markDirty();}
         serviceFields();renderTotals();updateControls();
-        history.replaceState(null,'',routes.index+(tableId?'?table='+encodeURIComponent(tableId):''));persist();alert('');return true;
+        history.replaceState(null,'',workspaceUrl(tableId?{table:tableId}:{}));persist();alert('');return true;
     }
     function focusProducts(){
         if(window.matchMedia('(pointer: fine)').matches)$('rpos-search').focus({preventScroll:true});
@@ -196,7 +202,7 @@
             rememberRecovery();floorEpoch++;requestKey=uuid();checkoutKey=uuid();reservationId=selected.id;selectedReservationTableId=table.id;browsingTables=false;setOrder(null);
             field('service_type').value='dine_in';field('dining_table_id').value=String(table.id);field('guest_count').value=selected.guest_count || 1;
             field('customer_name').value=selected.customer_name || '';field('customer_phone').value=selected.customer_phone || '';
-            serviceFields();markDirty();history.replaceState(null,'',routes.index+'?reservation='+encodeURIComponent(reservationId));focusProducts();return;
+            serviceFields();markDirty();history.replaceState(null,'',workspaceUrl({reservation:reservationId}));focusProducts();return;
         }
         if(order){if(beginNewOrder(table.id))focusProducts();return;}
         if(reservationId && Number(selectedReservationTableId)!==Number(table.id)){
@@ -204,13 +210,13 @@
             rememberRecovery();reservationId=null;selectedReservationTableId=null;
         }
         browsingTables=false;field('service_type').value='dine_in';field('dining_table_id').value=String(table.id);serviceFields();markDirty();
-        history.replaceState(null,'',routes.index+(reservationId?'?reservation='+encodeURIComponent(reservationId):'?table='+encodeURIComponent(table.id)));focusProducts();
+        history.replaceState(null,'',workspaceUrl(reservationId?{reservation:reservationId}:{table:table.id}));focusProducts();
     }
     async function reconcileReleasedOrders(epoch,signal){
         const refreshed=new Map();
         const results=await Promise.all([...releasedOrderIds].slice(0,8).map(async id=>{
             try{
-                const response=await fetch(routes.show.replace('__ORDER__',id),{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal});
+                const response=await fetch(routes.show.replace('__ORDER__',id),{headers:{Accept:'application/json','X-Branch-Context':String(branchContext)},credentials:'same-origin',cache:'no-store',signal});
                 if([403,404].includes(response.status))return {id,removed:true};
                 const body=await response.json();if(response.ok && body.order)return {id,order:body.order};
             }catch(_){}
@@ -230,7 +236,7 @@
         if(floorBusy){floorRefreshQueued=true;return;}
         floorBusy=true;renderFloorSync();const epoch=floorEpoch,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
         try{
-            const response=await fetch(routes.tables,{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal}),body=await response.json();
+            const response=await fetch(routes.tables,{headers:{Accept:'application/json','X-Branch-Context':String(branchContext)},credentials:'same-origin',cache:'no-store',signal:controller.signal}),body=await response.json();
             if(!response.ok || body.success!==true || !Array.isArray(body.tables))throw Error(words.failed);
             if(epoch!==floorEpoch || busy || pending){floorRefreshQueued=true;return;}
             const liveIds=new Set(body.tables.map(table=>String(table.occupied_order_id || '')).filter(Boolean));
@@ -277,7 +283,7 @@
         if(!preserve){for(const name of fields)field(name).value=order?.[name] ?? (name==='service_type'?defaultService:name==='guest_count'?'1':['discount','shipping'].includes(name)?'0':'');dirty=false;stale=false;}
         if(order){openOrders.set(String(order.id),order);syncTableOrder(order);$('rpos-order-title').textContent=order.order_no;}
         else $('rpos-order-title').textContent=words.new;
-        $('rpos-status').textContent=words[order?.status || 'draft'] || order?.status;
+        $('rpos-status').textContent=isManagedDraft()?(order.approval_status==='Pending'?words.approvalPending:order.approval_status==='Rejected'?words.approvalRejected:words.approvalCancelled):(words[order?.status || 'draft'] || order?.status);
         $('rpos-status').dataset.status=order?.status || 'draft';$('rpos-status').hidden=!order;$('rpos-closed').hidden=!order?.closed_at || order.service_type!=='dine_in';
         if(!order){$('rpos-guest-details').open=false;root.querySelector('.rpos-adjustments-details').open=false;}
         if(order?.service_type==='delivery' && $('rpos-guest-details'))$('rpos-guest-details').open=true;
@@ -389,13 +395,13 @@
         for(const input of form.querySelectorAll('input,select,textarea'))if(input.name!=='_token')input.disabled=!editable || !permission;
         for(const tab of $('rpos-service').children)tab.disabled=!editable || !permission;
         $('rpos-save').hidden=!canEdit();$('rpos-save').disabled=!editable || !permission || !lines.length;
-        $('rpos-print-kot').disabled=lock || !hasItems || order?.status==='cancelled' || ((!order || dirty) && !permission);
+        $('rpos-print-kot').disabled=lock || billNeedsApproval() || isManagedDraft() || !hasItems || order?.status==='cancelled' || ((!order || dirty) && !permission);
         $('rpos-print-bill').disabled=lock || (!order && !hasItems) || ((!order || dirty) && !permission);
-        const canSend=mode!=='off' && (canEdit()?lines.some(line=>(line.kitchen_status || 'draft')==='draft'):!!order?.can_send);
+        const canSend=!billNeedsApproval() && !isManagedDraft() && mode!=='off' && (canEdit()?lines.some(line=>(line.kitchen_status || 'draft')==='draft'):!!order?.can_send);
         $('rpos-send').hidden=!canSend;$('rpos-send').disabled=lock || !permission;
         $('rpos-checkout').textContent=payButtonText();
-        $('rpos-checkout').hidden=order?.status==='cancelled' || (order?.status==='confirmed' && Number(order.due)<=0);$('rpos-checkout').disabled=lock || !permissions.create || !hasItems;
-        $('rpos-cancel').hidden=!order || !canEdit() || !permissions.delete || lines.some(line=>['preparing','ready','served'].includes(line.kitchen_status));$('rpos-cancel').disabled=lock;
+        $('rpos-checkout').hidden=isManagedDraft() || order?.status==='cancelled' || (order?.status==='confirmed' && Number(order.due)<=0);$('rpos-checkout').disabled=lock || isManagedDraft() || !permissions.create || !hasItems;
+        $('rpos-cancel').hidden=!order || (!canEdit() && !order.can_cancel) || !permissions.delete || lines.some(line=>['preparing','ready','served'].includes(line.kitchen_status));$('rpos-cancel').disabled=lock;
         $('rpos-serve').hidden=!order || !permissions.update || !order.can_serve;$('rpos-serve').disabled=lock || dirty;
         $('rpos-close').hidden=!order || !permissions.update || !order.can_close || !!order.closed_at;$('rpos-close').disabled=lock || dirty;
         const mobileClose=!$('rpos-close').hidden && Number(order?.due)<=.009;
@@ -414,10 +420,10 @@
     async function requestMutation(action,payload,url=null,method='POST'){
         if(busy)return false;
         floorEpoch++;
-        if(!pending)pending={action,payload,url:url || route(action),method};
+        if(!pending)pending={action,payload:{...payload,branch_context_id:branchContext},url:url || route(action),method};
         busy=true;lastError='';let queuedApprovalId=null,queuedApprovalMessage='';persist();updateControls();alert(words.processing);
         try{
-            const response=await fetch(pending.url,{method:pending.method,credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':field('_token').value},body:JSON.stringify(pending.payload)});
+            const response=await fetch(pending.url,{method:pending.method,credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':field('_token').value,'X-Branch-Context':String(branchContext)},body:JSON.stringify(pending.payload)});
             let result={};try{result=await response.json();}catch(_){}
             if(response.status===202 && result.approval_status==='Pending'){
                 queuedApprovalId=result.approval_request_id;
@@ -432,7 +438,7 @@
             }
             if(result.success!==true || !result.order)throw Error(words.connection);
             const was=order?.id;pending=null;setOrder(result.order);checkoutKey=uuid();
-            if(!was && order?.id){history.replaceState(null,'',routes.index+'?order='+order.id);}
+            if(!was && order?.id){history.replaceState(null,'',workspaceUrl({order:order.id}));}
             if(result.stocks)for(const product of catalog)if(Object.prototype.hasOwnProperty.call(result.stocks,String(product.id)))product.stock=result.stocks[String(product.id)];
             persist();alert(result.message || words.success);return result.order;
         }catch(error){lastError=pending?words.connection:error.message;alert(lastError,true);if(activePayment)$('rpos-payment-error').textContent=lastError;return false;}
@@ -463,9 +469,10 @@
         if(dirty && !force && !confirm(words.discard))return;
         rememberRecovery();floorEpoch++;busy=true;updateControls();
         try{
-            const response=await fetch(routes.show.replace('__ORDER__',id),{headers:{'Accept':'application/json'},credentials:'same-origin'}),body=await response.json();
+            const response=await fetch(routes.show.replace('__ORDER__',id),{headers:{'Accept':'application/json','X-Branch-Context':String(branchContext)},credentials:'same-origin'}),body=await response.json();
             if(!response.ok || !body.order)throw Error(body.message || words.failed);
-            browsingTables=false;setOrder(body.order);$('rpos-open-details').open=false;requestKey=uuid();reservationId=body.order.reservation_id || null;selectedReservationTableId=reservationId?body.order.dining_table_id:null;history.replaceState(null,'',routes.index+'?order='+id);persist();alert('');focusProducts();
+            if(body.order.warehouse_id && Number(body.order.warehouse_id)!==warehouseContext){const target=new URL(routes.index,location.href);target.searchParams.set('order',String(id));target.searchParams.set('warehouse_id',String(body.order.warehouse_id));location.assign(target.toString());return;}
+            browsingTables=false;setOrder(body.order);$('rpos-open-details').open=false;requestKey=uuid();reservationId=body.order.reservation_id || null;selectedReservationTableId=reservationId?body.order.dining_table_id:null;history.replaceState(null,'',workspaceUrl({order:id}));persist();alert('');focusProducts();
         }catch(error){alert(error.message || words.failed,true);}finally{busy=false;updateControls();renderLines();if(refreshFloor)void refreshTables();}
     }
     async function voidLine(line){
@@ -474,17 +481,18 @@
         await requestMutation('void',{version:order.version,reason:reason.trim()},route('void',line.id));
     }
     async function openPayment(){
-        if(pending || busy || stale || !permissions.create)return;
+        if(pending || busy || stale || !permissions.create || isManagedDraft())return;
         if(canEdit() && (dirty || !order) && !await save())return;
         if(!order)return;
         if(order.status==='confirmed' && Number(order.due)<=0){alert(words.paid);return;}
-        activePayment=true;checkoutKey=uuid();payField('payment_mode').value='full';payField('payment_mode').querySelector('[value=due]').hidden=order.status==='confirmed';payField('method').value='cash';payField('payment_reference').value='';payField('tendered').value=Number(order.status==='confirmed'?order.due:order.total).toFixed(2);
+        activePayment=true;checkoutKey=uuid();payField('payment_mode').value=billNeedsApproval()?'due':'full';for(const option of payField('payment_mode').options){option.hidden=(option.value==='due'&&order.status==='confirmed') || (billNeedsApproval()&&option.value!=='due');option.disabled=option.hidden;}payField('method').value='cash';payField('payment_reference').value='';payField('tendered').value=Number(order.status==='confirmed'?order.due:order.total).toFixed(2);
         $('rpos-pay-total').textContent=money(order.status==='confirmed'?order.due:order.total);$('rpos-payment-error').textContent='';$('rpos-payment').showModal();updatePayment();
     }
     function paymentValues(){
         const total=Number(order?.status==='confirmed'?order.due:order?.total || 0),mode=payField('payment_mode').value,selected=payField('method').selectedOptions[0],method=selected?.dataset.method || 'cash',tendered=Number(payField('tendered').value);
         const amount=mode==='due'?0:mode==='partial'?tendered:Math.min(tendered,total);let error='';
-        if(!Number.isFinite(tendered)||tendered<0 || (mode==='full' && (tendered<total || (method!=='cash' && Math.abs(tendered-total)>.009))) || (mode==='partial' && (tendered<=0 || tendered>=total)))error=words.amount;
+        if(billNeedsApproval() && (mode!=='due'||tendered!==0))error=words.noAdvance;
+        else if(!Number.isFinite(tendered)||tendered<0 || (mode==='full' && (tendered<total || (method!=='cash' && Math.abs(tendered-total)>.009))) || (mode==='partial' && (tendered<=0 || tendered>=total)))error=words.amount;
         else if(total-amount>.009 && !order?.customer_id)error=words.customer;
         return {total,mode,method,tendered,amount,error,configuredId:selected?.dataset.id || null};
     }
@@ -493,7 +501,7 @@
         if(payField('payment_mode').value==='due')payField('tendered').value='0';
         payField('tendered').readOnly=payField('payment_mode').value==='due';const payment=paymentValues();
         $('rpos-change').textContent=money(payment.mode==='full' && payment.method==='cash'?Math.max(0,payment.tendered-payment.total):0);$('rpos-payment-due').textContent=money(Math.max(0,payment.total-payment.amount));$('rpos-payment-error').textContent=stale?words.paymentChanged:payment.error;$('rpos-payment-submit').disabled=busy || !!pending || stale || !!payment.error;
-        $('rpos-payment-submit').textContent=order.service_type==='takeaway' && payment.mode==='full'?words.payNew:words.paymentConfirm;
+        $('rpos-payment-submit').textContent=billNeedsApproval()?words.submitApproval:order.service_type==='takeaway' && payment.mode==='full'?words.payNew:words.paymentConfirm;
     }
     $('rpos-payment-form').addEventListener('submit',async event=>{
         event.preventDefault();if(busy || !order)return;if(pending){if(['checkout','pay'].includes(pending.action))await retryPending();return;}if(stale || !paymentForm.reportValidity())return;
@@ -530,6 +538,8 @@
     window.addEventListener('focus',()=>void refreshTables());
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshTables();});
     form.addEventListener('submit',event=>event.preventDefault());for(const input of form.querySelectorAll('input,select,textarea'))if(input.name!=='_token')input.addEventListener('input',markDirty);
+    const branchSwitch=$('rpos-branch-switch');branchSwitch?.querySelector('select')?.addEventListener('change',event=>{const select=event.target;if(busy||pending||activePayment||(dirty&&!confirm(words.discard))){select.value=select.dataset.current;return;}persist();branchSwitch.submit();});
+    $('rpos-warehouse')?.addEventListener('change',event=>{const select=event.target;if(busy||pending||activePayment||(dirty&&!confirm(words.discard))){select.value=String(warehouseContext);return;}persist();const target=new URL(routes.index,location.href);target.searchParams.set('warehouse_id',select.value);location.assign(target.toString());});
     const languageForm=document.querySelector('.language-form');languageForm?.addEventListener('submit',event=>{if(busy || pending){event.preventDefault();alert(words.connection,true);return;}persist();});window.addEventListener('pagehide',persist);window.addEventListener('beforeunload',event=>{if(pending || busy){event.preventDefault();event.returnValue='';}});
     setOrder(initialOrder);
     if(!initialOrder){

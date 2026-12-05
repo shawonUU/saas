@@ -23,14 +23,17 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
         @if($permissions['create'])<button type="button" class="ap-btn primary" data-ap-open="ap-create">＋ {{ t('New Workflow','নতুন ওয়ার্কফ্লো') }}</button>@endif
     </div>
     @if($errors->any())<div class="ap-notice ap-warning" role="alert"><strong>{{ t('Please correct the form errors.','ফর্মের ভুলগুলো ঠিক করুন।') }}</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-    <div class="ap-notice"><strong>{{ t('Rule priority: Child → Menu → Module.','নিয়মের অগ্রাধিকার: চাইল্ড → মেনু → মডিউল।') }}</strong> {{ t('A matching active rule queues a change. Business effects run only when the final assigned user approves. For legacy master-data requests, the source row stays inactive until approval.','সক্রিয় নিয়ম থাকলে পরিবর্তন অপেক্ষায় থাকবে। শেষ ইউজার অনুমোদন দেওয়ার পরেই হিসাব/স্টক বা অন্যান্য প্রভাব কার্যকর হবে। পুরোনো master-data approval-এ রেকর্ড অনুমোদন না হওয়া পর্যন্ত inactive থাকবে।') }}</div>
+    <div class="ap-notice"><strong>{{ t('Rule priority: Action → Child → Menu → Module.','নিয়মের অগ্রাধিকার: চাইল্ড → মেনু → মডিউল।') }}</strong> {{ t('A matching active rule queues a change. Business effects run only when the final assigned user approves. For legacy master-data requests, the source row stays inactive until approval.','সক্রিয় নিয়ম থাকলে পরিবর্তন অপেক্ষায় থাকবে। শেষ ইউজার অনুমোদন দেওয়ার পরেই হিসাব/স্টক বা অন্যান্য প্রভাব কার্যকর হবে। পুরোনো master-data approval-এ রেকর্ড অনুমোদন না হওয়া পর্যন্ত inactive থাকবে।') }}</div>
     <div class="ap-card">
         <div class="ap-toolbar"><strong style="margin-right:auto">{{ t('Configured workflows','কনফিগার করা নিয়ম') }}</strong><span class="ap-badge">{{ $records->total() }} {{ t('workflows','ওয়ার্কফ্লো') }}</span></div>
         <div class="ap-table-scroll"><table class="ap-table"><thead><tr><th>#</th><th>{{ t('Workflow / Scope','ওয়ার্কফ্লো / স্কোপ') }}</th><th>{{ t('Approval chain','অনুমোদনকারী') }}</th><th>{{ t('Status','অবস্থা') }}</th><th>{{ t('Action','অ্যাকশন') }}</th></tr></thead><tbody>
             @forelse($records as $entry)
                 <tr data-audit-table="approval_workflows" data-audit-id="{{ $entry->id }}">
                     <td>{{ $entry->id }}</td>
-                    <td><strong>{{ $entry->name }}</strong><small>{{ $entry->scope_key }}</small></td>
+                    <td><strong>{{ $entry->name }}</strong><small>{{ $entry->action_key ?: $entry->scope_key }} · v{{ $entry->version_no }}</small><small>{{ t('Priority','অগ্রাধিকার') }}: {{ $entry->priority }} · {{ t('SLA hours','সময়সীমা ঘণ্টা') }}: {{ $entry->sla_hours }}</small>
+                    @php $ruleValues=json_decode($entry->conditions??'[]',true)?:[]; @endphp
+                    @foreach($ruleValues as $field=>$value)<small>{{ $field }}: {{ in_array($field,['min_total','max_total'],true)?number_format($value/100,2):$value }}</small>@endforeach
+                    <details><summary>{{ t('Version history','সংস্করণ ইতিহাস') }}</summary>@foreach($versions->get($entry->id,collect()) as $version)@php $v=json_decode($version->snapshot,true)?:[]; @endphp<small>v{{ $version->version_no }} · {{ $version->created_at }} · {{ $v['workflow']['name']??'' }} · {{ implode(' → ',array_map(fn($x)=>$x['user_id']??'Role',$v['steps']??[])) }}</small>@endforeach</details></td>
                     <td><span class="ap-badge">{{ $entry->steps->count() }} {{ t('steps','ধাপ') }}</span><small class="ap-chain-summary">@foreach($entry->steps as $step){{ $step->approverUser?->name ?? t('Legacy step','পুরোনো ধাপ') }}@unless($loop->last) → @endunless @endforeach</small>@if($entry->pending_requests_count)<small>{{ $entry->pending_requests_count }} {{ t('pending','পেন্ডিং') }}</small>@endif</td>
                     <td><span class="ap-badge {{ $entry->is_enabled ? 'approved' : 'cancelled' }}">{{ $entry->is_enabled ? t('Enabled','চালু') : t('Disabled','বন্ধ') }}</span></td>
                     <td>@if($permissions['update'])<button class="ap-btn" type="button" data-ap-open="ap-edit-{{ $entry->id }}">{{ t('Edit','পরিবর্তন') }}</button>@else — @endif</td>
@@ -50,7 +53,7 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
 @php $reopenScope=old('_form_scope'); @endphp
 <script>
 (()=>{
-    const tree=@js($scopeTree), words=@js($scopeLabels), reopen=@js($reopenScope);
+    const tree=@js($scopeTree), words=@js($scopeLabels), reopen=@js($reopenScope), actionOptions=@js($actionOptions);
     const option=(value,text)=>{const o=document.createElement('option');o.value=String(value);o.textContent=text;return o;};
     const reset=(field,placeholder)=>field.replaceChildren(option('',placeholder));
     const refresh=(dialog)=>window.NexaSearchSelect?.refresh?.(dialog);
@@ -67,6 +70,18 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
         const form=dialog.querySelector('[data-ap-workflow-form]');
         const moduleField=form.querySelector('[data-ap-module]'), menuField=form.querySelector('[data-ap-menu]'), childField=form.querySelector('[data-ap-child]');
         const preview=form.querySelector('[data-ap-scope-summary]');
+        const actionField=form.querySelector('[data-ap-action]');
+        const updateConditions=()=>{
+            const fields=actionOptions.find(x=>x.key===actionField.value)?.fields??[];
+            form.querySelectorAll('[data-ap-condition]').forEach(box=>{const enabled=fields.includes(box.dataset.apCondition);box.style.display=enabled?'':'none';box.querySelector('input,select').disabled=!enabled;});
+        };
+        const populateActions=(keep='')=>{
+            reset(actionField,@js(t('All actions in this scope (fallback)','এই স্কোপের সব কাজ (ফলব্যাক)')));
+            for(const a of actionOptions.filter(a=>String(a.module_id)===moduleField.value&&String(a.menu_id)===menuField.value&&String(a.child_menu_id??'')===childField.value))actionField.append(option(a.key,a.key));
+            if(keep&&[...actionField.options].some(o=>o.value===keep))actionField.value=keep;
+            updateConditions();
+        };
+        actionField.addEventListener('change',()=>{updateConditions();refresh(dialog);});
         const findModule=()=>tree.find(m=>String(m.id)===moduleField.value);
         const findMenu=()=>findModule()?.menus.find(m=>String(m.id)===menuField.value);
         const updatePreview=()=>{
@@ -78,7 +93,7 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
             for(const child of findMenu()?.children??[])childField.append(option(child.id,child.label));
             if(keep&&[...childField.options].some(o=>o.value===String(keep)))childField.value=String(keep);
             childField.disabled=moduleField.disabled||!findMenu()||!(findMenu()?.children.length);
-            updatePreview();refresh(dialog);
+            updatePreview();populateActions();refresh(dialog);
         };
         const populateMenus=(keep='',child='')=>{
             reset(menuField,words.menu);
@@ -87,10 +102,10 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
             menuField.disabled=moduleField.disabled||!findModule()||!(findModule()?.menus.length);
             populateChildren(child);
         };
-        populateMenus(form.dataset.initialMenu,form.dataset.initialChild);
+        populateMenus(form.dataset.initialMenu,form.dataset.initialChild);populateActions(form.dataset.initialAction);refresh(dialog);
         moduleField.addEventListener('change',()=>populateMenus());
         menuField.addEventListener('change',()=>populateChildren());
-        childField.addEventListener('change',updatePreview);
+        childField.addEventListener('change',()=>{updatePreview();populateActions();refresh(dialog);});
         const list=dialog.querySelector('[data-ap-step-list]');renumber(dialog);
         dialog.querySelector('[data-ap-add-step]').addEventListener('click',()=>{
             list.appendChild(dialog.querySelector('[data-ap-step-template]').content.cloneNode(true));

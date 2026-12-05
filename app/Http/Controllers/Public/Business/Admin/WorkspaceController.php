@@ -13,7 +13,7 @@ class WorkspaceController extends Controller
         $business = $request->attributes->get('current_business');
         $user = Auth::guard('business_admin')->user();
         return view('public.business.admin.dashboard', ['business' => $business,'user' => $user,
-            'modules' => $nav->forBusiness($business,$user)]);
+            'modules' => app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->visibleNavigation($business,$user,$nav->forBusiness($business,$user))]);
     }
 
 

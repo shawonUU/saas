@@ -13,8 +13,13 @@ class ApprovalTriggerService
     {
         if(DB::getDriverName()!=='mysql') throw new RuntimeException('Approval row hooks require MySQL/MariaDB.');
         if(!Schema::hasTable('approval_requests')) throw new RuntimeException('Run approval migrations first.');
+        $registry=app(ApprovalRegistry::class);
+        if(!Schema::hasTable('master_data_requests'))throw new RuntimeException('Run Phase 5A migration before synchronizing approval triggers.');
+        $retired=$registry->retiredTriggerTables();
+        if(DB::table('approval_requests')->whereIn('subject_table',$retired)->where('approval_status','Pending')->exists())throw new RuntimeException('Resolve old master approvals before retiring triggers.');
+        foreach($retired as $table)foreach(['bi','ai','bu'] as $kind)DB::unprepared('DROP TRIGGER IF EXISTS '.$this->quote($this->trigger($table,$kind)));
         $created=[];
-        foreach(app(ApprovalRegistry::class)->tables() as $table) {
+        foreach(app(ApprovalRegistry::class)->triggerTables() as $table) {
             if(!Schema::hasTable($table)) continue;
             $cols=Schema::getColumnListing($table);
             foreach(['id','business_id','approval_status'] as $required) if(!in_array($required,$cols,true)) throw new RuntimeException("{$table} missing {$required}; review schema before enabling approval.");
@@ -51,13 +56,20 @@ class ApprovalTriggerService
     {
         if(DB::getDriverName()!=='mysql') return ['error'=>'mysql_only'];
         $missing=[];
-        foreach(app(ApprovalRegistry::class)->tables() as $table) {
+        foreach(app(ApprovalRegistry::class)->triggerTables() as $table) {
             if(!Schema::hasTable($table))continue;
             foreach(['bi','ai','bu'] as $kind) {
                 $n=$this->trigger($table,$kind);
                 if(!DB::table('information_schema.TRIGGERS')->where('TRIGGER_SCHEMA',DB::getDatabaseName())->where('TRIGGER_NAME',$n)->exists()) $missing[]=$n;
             }
         }
-        return $missing;
+        foreach(app(ApprovalRegistry::class)->retiredTriggerTables() as $table)foreach(['bi','ai','bu'] as $kind){
+            $n=$this->trigger($table,$kind);
+            if(DB::table('information_schema.TRIGGERS')->where('TRIGGER_SCHEMA',DB::getDatabaseName())->where('TRIGGER_NAME',$n)->exists())$missing[]='Retired trigger still installed: '.$n;
+        }
+        // Refuse a false clean result when an unexpected historical saas_ap_ trigger remains.
+        $expected=[];foreach(app(ApprovalRegistry::class)->triggerTables() as $table)foreach(['bi','ai','bu'] as $kind)$expected[]=$this->trigger($table,$kind);
+        foreach(DB::table('information_schema.TRIGGERS')->where('TRIGGER_SCHEMA',DB::getDatabaseName())->whereRaw('LEFT(TRIGGER_NAME,8) = ?',['saas_ap_'])->pluck('TRIGGER_NAME') as $name)if(!in_array($name,$expected,true))$missing[]='Unexpected legacy trigger: '.$name;
+        return array_values(array_unique($missing));
     }
 }

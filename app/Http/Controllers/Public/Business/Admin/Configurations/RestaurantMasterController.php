@@ -6,10 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Models\BusinessUser;
 use App\Services\Public\Business\Admin\Settings\NavigationManagement\BusinessNavigation;
-use Illuminate\Database\Eloquent\Model;
+use App\Services\Public\Business\Admin\Configurations\Approval\MasterDataApprovalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 abstract class RestaurantMasterController extends Controller
 {
@@ -27,15 +26,6 @@ abstract class RestaurantMasterController extends Controller
     {
         return static::FIELDS;
     }
-
-    protected function extraRules(Business $tenant): array
-    {
-        return [];
-    }
-
-    protected function beforeDelete(Model $row): void {}
-
-    protected function beforeUpdate(Model $row, array $data): void {}
 
     private function context(Request $request): array
     {
@@ -69,10 +59,11 @@ abstract class RestaurantMasterController extends Controller
         $fields = $this->fields($tenant);
         $columns = ['id' => ['label' => 'ID', 'label_bn' => 'আইডি', 'type' => 'integer'],
             'code' => ['label' => 'Code', 'label_bn' => 'কোড', 'type' => 'text']]
-            + $fields + ['is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'],
+            + $fields + ['approval_status'=>['label'=>'Approval','label_bn'=>'অনুমোদন','type'=>'text'], 'is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'],
                 'created_at' => ['label' => 'Created', 'label_bn' => 'তৈরির তারিখ', 'type' => 'date'],
                 'updated_at' => ['label' => 'Updated', 'label_bn' => 'সংশোধনের তারিখ', 'type' => 'date']];
         $query = (static::MODEL)::query()->where('business_id', $tenant->id);
+        if(in_array(static::SLUG,['dining-areas','tables'],true))app(\App\Services\Public\Business\Admin\Configurations\Branch\RestaurantBranch::class)->scope($query,$tenant,$user);
         $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
         if ($search !== '') {
             $searchable = array_keys(array_filter($fields, fn ($field) => in_array(
@@ -145,64 +136,31 @@ abstract class RestaurantMasterController extends Controller
             'perPage' => $perPage, 'permissions' => $permissions,
             'categories' => collect(),
             'routePrefix' => 'business.admin.configurations.'.static::SLUG,
+            'pendingChanges'=>app(MasterDataApprovalService::class)->pendingChanges($tenant,static::SLUG,$records->pluck('id')->all()),
         ]);
     }
 
-    private function validated(Request $request, Business $tenant, ?Model $record = null): array
+    public function store(Request $request, string $business, MasterDataApprovalService $service)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'name_bn' => 'nullable|string|max:255',
-            'description' => 'nullable|string|max:2000',
-            'is_active' => 'required|boolean',
-        ] + $this->extraRules($tenant));
-        $data['is_active'] = (bool) $data['is_active'];
-
-        return $data;
+        [$tenant,$user,,$permissions]=$this->context($request);
+        abort_unless($permissions['create'],403);
+        $doc=$service->submit($tenant,$user,static::SLUG,'create',$request->all());
+        return redirect()->route('business.admin.configurations.'.static::SLUG.'.index',['business'=>$business])->with('success',$service->message($doc));
     }
 
-    public function store(Request $request, string $business)
+    public function update(Request $request, string $business, int $record, MasterDataApprovalService $service)
     {
-        [$tenant, , , $permissions] = $this->context($request);
-        abort_unless($permissions['create'], 403);
-        $data = $this->validated($request, $tenant);
-        DB::transaction(function () use ($data, $tenant): void {
-            Business::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-            (static::MODEL)::create($data + ['business_id' => $tenant->id,
-                'approval_status' => 'Approved', 'approved_at' => now()]);
-        });
-
-        return redirect()->route('business.admin.configurations.'.static::SLUG.'.index',
-            ['business' => $business])->with('success', t('Created successfully.', 'সফলভাবে তৈরি হয়েছে।'));
+        [$tenant,$user,,$permissions]=$this->context($request);
+        abort_unless($permissions['update'],403);
+        $doc=$service->submit($tenant,$user,static::SLUG,'update',$request->all(),$record);
+        return back()->with('success',$service->message($doc));
     }
 
-    public function update(Request $request, string $business, int $record)
+    public function destroy(Request $request, string $business, int $record, MasterDataApprovalService $service)
     {
-        [$tenant, , , $permissions] = $this->context($request);
-        abort_unless($permissions['update'], 403);
-        $row = (static::MODEL)::where('business_id', $tenant->id)->findOrFail($record);
-        $data = $this->validated($request, $tenant, $row);
-        DB::transaction(function () use ($tenant, $record, $data): void {
-            Business::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-            $row = (static::MODEL)::where('business_id', $tenant->id)->lockForUpdate()->findOrFail($record);
-            $this->beforeUpdate($row, $data);
-            $row->update($data);
-        });
-
-        return back()->with('success', t('Updated successfully.', 'সফলভাবে হালনাগাদ হয়েছে।'));
-    }
-
-    public function destroy(Request $request, string $business, int $record)
-    {
-        [$tenant, , , $permissions] = $this->context($request);
-        abort_unless($permissions['delete'], 403);
-        DB::transaction(function () use ($tenant, $record): void {
-            Business::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-            $row = (static::MODEL)::where('business_id', $tenant->id)->lockForUpdate()->findOrFail($record);
-            $this->beforeDelete($row);
-            $row->delete();
-        });
-
-        return back()->with('success', t('Deleted successfully.', 'সফলভাবে মুছে ফেলা হয়েছে।'));
+        [$tenant,$user,,$permissions]=$this->context($request);
+        abort_unless($permissions['delete'],403);
+        $doc=$service->submit($tenant,$user,static::SLUG,'delete',[],$record);
+        return back()->with('success',$service->message($doc));
     }
 }

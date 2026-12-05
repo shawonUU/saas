@@ -9,7 +9,7 @@
 @if($errors->any())<div class="ret-error">{{ $errors->first() }}</div>@endif
 @php $columns=['order_no'=>'Order','customer_name'=>'Customer','customer_phone'=>'Phone','total'=>'Total','paid'=>'Paid','delivery_status'=>'Delivery','created_at'=>'Date']; @endphp
 <div class="ret-toolbar"><a class="ret-btn" href="{{ route('business.admin.ecommerce.online-orders.fulfillment.index') }}">+ {{ t('Open / New','খুলুন / নতুন') }}</a></div>
-@php $rowActions='public.business.admin.retail._rows.orders_show'; @endphp
+@php $rowActions='public.business.admin.sales.orders.partials.row-actions'; @endphp
 @include('public.business.admin.retail._table')
 </main></div>
 @endsection

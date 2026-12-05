@@ -20,13 +20,13 @@ use App\Models\Configurations\Variant;
 use App\Models\Inventory\StockMovement;
 use App\Models\Menu;
 use App\Models\Module;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Models\User;
 use App\Services\BusinessSubscriptionService;
 use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
-use App\Services\Public\Business\Admin\Sales\Orders\NewOrder\Sales;
-use App\Services\Public\Business\Admin\Sales\Orders\OrderDetails\CancelSale;
-use App\Services\Public\Business\Admin\Sales\Returns\NewReturn\Returns;
+use App\Services\Public\Business\Admin\Sales\Orders\Sales;
+use App\Services\Public\Business\Admin\Sales\Orders\CancelSale;
+use App\Services\Public\Business\Admin\Sales\Returns\Returns;
 use App\Services\Public\Business\Public\Ecommerce\Catalog\Products\CatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -47,9 +47,9 @@ class RestaurantSharedIntegrationTest extends TestCase
         foreach ([
             ['configurations', 'customers', null], ['configurations', 'products', null],
             ['configurations', 'tables', null], ['configurations', 'kitchen-stations', null],
-            ['sales', 'reports', 'sales-summary'], ['sales', 'orders', 'order-details'],
+            ['sales', 'reports', 'sales-summary'], ['sales', 'orders', null],
             ['sales', 'restaurant-pos', null],
-            ['sales', 'returns', 'new-return'], ['finance', 'receivables', 'customer-dues'],
+            ['sales', 'returns', null], ['finance', 'receivables', 'customer-dues'],
             ['finance', 'receivables', 'collections'],
         ] as [$moduleSlug, $menuSlug, $childSlug]) {
             $module = Module::firstOrCreate(['slug' => $moduleSlug], ['name' => $moduleSlug, 'approval_status' => 'Approved']);
@@ -155,7 +155,7 @@ class RestaurantSharedIntegrationTest extends TestCase
             ->assertViewHas('records', fn ($rows) => $rows->pluck('id')->all() === [$posted->id]);
         $this->get('http://admin.dining.saas.test/finance/receivables/collections')->assertOk()
             ->assertViewHas('docs', fn ($rows) => $rows->pluck('id')->all() === [$posted->id]);
-        $this->get('http://admin.dining.saas.test/sales/orders/order-details/'.$draft->id)->assertNotFound();
+        $this->get('http://admin.dining.saas.test/sales/orders/details/'.$draft->id)->assertNotFound();
         $this->post('http://admin.dining.saas.test/finance/receivables/collections', ['document_id' => $draft->id, 'amount' => 50, 'method' => 'cash'])->assertNotFound();
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('journals', 0);
@@ -205,14 +205,14 @@ class RestaurantSharedIntegrationTest extends TestCase
 
     public function test_online_recipe_cancellation_reverses_original_shared_stock_movements(): void
     {
-        [$business] = $this->tenant();
+        [$business,$admin] = $this->tenant();
         $ingredient = $this->variant($business, 'Flour', true, true);
         $food = $this->variant($business, 'Bread');
         DB::transaction(fn () => app(Inventory::class)->move($business, $ingredient, 10, 'opening', 10, 'opening', $ingredient->id));
         RecipeItem::create(['business_id' => $business->id, 'food_variant_id' => $food->id, 'ingredient_variant_id' => $ingredient->id, 'quantity' => 2, 'is_active' => true, 'approval_status' => 'Approved']);
         $order = app(Sales::class)->create($business, ['items' => [['variant_id' => $food->id, 'quantity' => 1]]], 'online');
         $this->assertEquals(8, $ingredient->fresh()->stock);
-        app(CancelSale::class)->cancel($business, $order);
+        app(\App\Services\Public\Business\Admin\Sales\Orders\SaleCancellationApprovalService::class)->submit($business,$admin,['order_id'=>$order->id,'request_key'=>(string)\Illuminate\Support\Str::uuid()]);
         $this->assertEquals(10, $ingredient->fresh()->stock);
         $this->assertSame('cancelled', $order->fresh()->status);
         $this->assertEquals(0, StockMovement::where('business_id', $business->id)->whereIn('source_type', ['order', 'order_cancel'])->sum('quantity'));

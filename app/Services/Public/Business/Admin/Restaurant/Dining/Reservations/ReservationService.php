@@ -3,9 +3,10 @@
 namespace App\Services\Public\Business\Admin\Restaurant\Dining\Reservations;
 
 use App\Models\Business;
+use App\Services\Public\Business\Admin\Configurations\Branch\RestaurantBranch;
 use App\Models\Configurations\DiningTable;
 use App\Models\Public\Business\Admin\Restaurant\Dining\Reservations\Reservation;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,10 +17,13 @@ class ReservationService
     {
         return DB::transaction(function () use ($business, $data, $reservationId): Reservation {
             Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
+            $locations=app(RestaurantBranch::class);$branchId=$locations->id($business);$locations->assertReservationPolicy($business);
+            unset($data['branch_id'],$data['business_id']);
             $reservation = $reservationId
                 ? Reservation::where('business_id', $business->id)->lockForUpdate()->findOrFail($reservationId)
                 : Reservation::where('business_id', $business->id)->where('request_key', $data['request_key'])->first();
 
+            if($reservation)abort_unless((int)$reservation->branch_id===$branchId,403,'Reservation is outside the current branch.');
             if ($reservation && ! $reservationId) {
                 return $reservation;
             }
@@ -31,7 +35,7 @@ class ReservationService
             $status = $values['status'];
             $this->assertTransition($reservation, $status);
 
-            $table = DiningTable::withTrashed()->where('business_id', $business->id)
+            $table = DiningTable::withTrashed()->where('business_id', $business->id)->where('branch_id',$branchId)
                 ->lockForUpdate()->findOrFail($values['dining_table_id']);
             $startsAt = Carbon::parse($values['starts_at']);
             $endsAt = Carbon::parse($values['ends_at']);
@@ -43,7 +47,7 @@ class ReservationService
             if (in_array($status, ['confirmed', 'seated'], true)) {
                 $area = $table->diningArea;
                 if ($table->trashed() || ! $table->is_active || $table->approval_status !== 'Approved'
-                    || ! $area || (int) $area->business_id !== (int) $business->id
+                    || ! $area || (int) $area->business_id !== (int) $business->id || (int)$area->branch_id!==$branchId
                     || ! $area->is_active || $area->approval_status !== 'Approved') {
                     throw ValidationException::withMessages(['dining_table_id' => t('Choose an active, approved table and dining area.', 'সক্রিয় ও অনুমোদিত টেবিল এবং ডাইনিং এরিয়া নির্বাচন করুন।')]);
                 }
@@ -64,7 +68,7 @@ class ReservationService
                 throw ValidationException::withMessages(['order_id' => t('Link an order only when seating this reservation in Restaurant POS.', 'রেস্তোরাঁ POS-এ অতিথি বসানোর সময়ই সংরক্ষণের সাথে অর্ডার যুক্ত করুন।')]);
             }
             if (! empty($values['order_id'])) {
-                $order = Order::where('business_id', $business->id)->where('channel', 'restaurant')
+                $order = $locations->workspaceOrders(Order::query(),$business)
                     ->where('dining_table_id', $table->id)->lockForUpdate()->findOrFail($values['order_id']);
                 if ($status === 'seated' && (! in_array($order->status, ['draft', 'confirmed'], true) || $order->restaurant_closed_at)) {
                     throw ValidationException::withMessages(['order_id' => t('Select an open restaurant order for this table.', 'এই টেবিলের একটি খোলা রেস্তোরাঁ অর্ডার নির্বাচন করুন।')]);
@@ -92,6 +96,7 @@ class ReservationService
             $values['ends_at'] = $endsAt;
             $values['customer_name'] = trim($values['customer_name']);
             $values['business_id'] = $business->id;
+            $values['branch_id'] = $branchId;
             $values['approval_status'] = 'Approved';
 
             if ($reservation) {

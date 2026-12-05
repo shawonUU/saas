@@ -7,3 +7,6 @@ Route::post('products',[\App\Http\Controllers\Public\Business\Admin\Configuratio
 Route::get('products/{record}/edit',[\App\Http\Controllers\Public\Business\Admin\Configurations\Products\ProductController::class,'edit'])->whereNumber('record')->name('products.edit');
 Route::put('products/{record}',[\App\Http\Controllers\Public\Business\Admin\Configurations\Products\ProductController::class,'update'])->whereNumber('record')->name('products.update');
 Route::delete('products/{record}',[\App\Http\Controllers\Public\Business\Admin\Configurations\Products\ProductController::class,'destroy'])->whereNumber('record')->name('products.destroy');
+
+Route::get('products/branch-settings',[\App\Http\Controllers\Public\Business\Admin\Configurations\Products\BranchCatalogController::class,'index'])->name('products.branch-settings.index');
+Route::put('products/branch-settings/{record}',[\App\Http\Controllers\Public\Business\Admin\Configurations\Products\BranchCatalogController::class,'update'])->whereNumber('record')->name('products.branch-settings.update');

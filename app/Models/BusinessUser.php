@@ -15,6 +15,7 @@ class BusinessUser extends Authenticatable
     {
         return 'tenant-'.(int)$this->business_id.'-'.hash('sha256', strtolower((string)$this->email));
     }
+    protected static function booted(): void {static::created(fn(self $user)=>app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->assignDefault($user));}
     public function business() { return $this->belongsTo(Business::class); }
     public function role() { return $this->belongsTo(BusinessRole::class); }
     public function accesses() { return $this->hasMany(BusinessUserAccess::class); }

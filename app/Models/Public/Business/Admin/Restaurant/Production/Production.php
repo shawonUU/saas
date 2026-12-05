@@ -16,6 +16,13 @@ class Production extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::updating(function(self $row){
+            if($row->isDirty(['business_id','warehouse_id','food_variant_id','request_key']))throw \Illuminate\Validation\ValidationException::withMessages(['warehouse_id'=>'Production document identity cannot be changed.']);
+        });
+    }
+
     protected function casts(): array
     {
         return ['quantity' => 'decimal:3', 'total_cost' => 'decimal:2', 'ingredients' => 'array', 'posted_at' => 'datetime'];

@@ -195,6 +195,11 @@ class Accounting
         array $entries
     ): void {
         DB::transaction(function () use ($business, $source, $sourceId, $memo, $entries) {
+            if($source==='opening')\App\Services\Public\Business\Admin\Configurations\Products\CatalogPostingGuard::checkVariant($business,$sourceId,$source);
+            \App\Services\Public\Business\Admin\Inventory\Movements\InventoryPostingGuard::check($business,$source,$sourceId);
+            \App\Services\Public\Business\Admin\Sales\SalesPostingGuard::check($business,$source,$sourceId);
+            \App\Services\Public\Business\Admin\Finance\FinancePostingGuard::check($business,$source,$sourceId);
+            if ($source==='purchase' && !DB::table('purchases')->where('business_id',$business->id)->where('id',$sourceId)->where('approval_status','Approved')->where('posting_status','posting')->lockForUpdate()->first()) throw ValidationException::withMessages(['purchase'=>'Receipt posting is not authorized.']);
             $this->ensure($business);
 
             $debit = 0;
@@ -248,8 +253,11 @@ class Accounting
                 ]);
             }
 
+            $branch=app(\App\Services\Public\Business\Admin\Configurations\Branch\LedgerLocation::class)->branch($business,$source,$sourceId);
+            $operationalDate=app(\App\Services\Public\Business\Admin\Settings\Business\BusinessDate\BranchDayService::class)->postingDate($business,$branch);
             $journal = Journal::create([
                 'business_id' => $business->id,
+                'branch_id' => $branch, 'branch_business_date' => $operationalDate,
                 'source_type' => $source,
                 'source_id' => $sourceId,
                 'memo' => $memo,

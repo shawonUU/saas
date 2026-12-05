@@ -31,10 +31,23 @@ $catalog = $variants->map(function($v) use($brand,$stocks){
 
     <div id="pos-alert" class="pos-alert" role="status" aria-live="polite" hidden></div>
 
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px">
+        <a class="pos-secondary" href="{{ route('business.admin.dashboard',['business'=>request()->route('business')]) }}">← {{ t('Dashboard','ড্যাশবোর্ড') }}</a>
+        @if(request()->attributes->get('available_branches',collect())->count()>1)
+        <form method="POST" action="{{ route('business.admin.branch-context.switch',['business'=>request()->route('business')]) }}">@csrf
+            <select name="branch_id" aria-label="{{ t('Current branch','বর্তমান শাখা') }}" data-current="{{ request()->attributes->get('current_branch')?->id }}" data-confirm="{{ t('Switch branch? Hold your current cart first.','শাখা পরিবর্তন করবেন? আগে বর্তমান কার্ট হোল্ড করুন।') }}" onchange="if(confirm(this.dataset.confirm)){this.form.submit()}else{this.value=this.dataset.current}">
+                @foreach(request()->attributes->get('available_branches') as $location)<option value="{{ $location->id }}" @selected((int)$location->id===(int)$warehouse->branch_id)>{{ $location->name }}</option>@endforeach
+            </select><noscript><button type="submit">{{ t('Switch','বদলান') }}</button></noscript>
+        </form>
+        @endif
+    </div>
     <form id="pos-sale" method="POST" action="{{ route('business.admin.sales.retail-pos.store',['business'=>request()->route('business')]) }}">
         @csrf
+        <input type="hidden" name="branch_context_id" value="{{ request()->attributes->get('current_branch')?->id }}">
+        <input type="hidden" name="warehouse_id" value="{{ $warehouse->id }}">
         <input type="hidden" name="request_key" value="{{ old('request_key',(string)\Illuminate\Support\Str::uuid()) }}">
 
+        <div class="ret-card" style="margin-bottom:8px"><strong>{{ request()->attributes->get('current_branch')?->name }}</strong> · {{ $warehouse->name }} @if($warehouses->count()>1)<span> | {{ t('Switch warehouse (new cart)','গুদাম পরিবর্তন (নতুন কার্ট)') }}: @foreach($warehouses as $wh) @if($wh->id!==$warehouse->id)<a class="ret-btn alt" href="{{ route('business.admin.sales.retail-pos.index',['business'=>request()->route('business'),'warehouse_id'=>$wh->id]) }}" data-confirm="{{ t('Switch warehouse? Hold the current cart first.','গুদাম পরিবর্তন করবেন? আগে বর্তমান কার্ট হোল্ড করুন।') }}" onclick="return confirm(this.dataset.confirm)">{{ $wh->name }}</a> @endif @endforeach </span>@endif</div>
         <div class="pos-shell">
 
             {{-- Product Catalog --}}

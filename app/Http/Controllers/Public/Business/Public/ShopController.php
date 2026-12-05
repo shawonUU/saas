@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Public\Business\Public;
 use App\Http\Controllers\Controller;
 use App\Models\Configurations\Product;
 use App\Models\Configurations\Variant;
-use App\Services\Public\Business\Admin\Sales\Orders\NewOrder\Sales;
+use App\Services\Public\Business\Admin\Sales\Orders\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,22 +25,22 @@ class ShopController extends Controller
         }
 
         $products = $query->with([
-            'variants' => fn($q) => $q->where('is_active', true)->with(['size', 'color'])
+            'variants' => fn($q) => app(\App\Services\Public\Business\Admin\Configurations\Branch\PrimaryWarehouseAvailability::class)->selectStock($b,$q->where('is_active', true)->with(['size', 'color']))
         ])->latest()->paginate(24)->withQueryString();
 
-        $shippings = DB::table('config_shipping_methods')
+        $shippings = DB::table('config_shipping_methods')->where('approval_status','Approved')->whereNull('deleted_at')
             ->where('business_id', $b->id)
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
 
         $campaigns = \App\Models\Retail\Campaign::where('business_id', $b->id)
-            ->where('is_active', true)
+            ->where('is_active', true)->where('approval_status','Approved')->whereNull('deleted_at')
             ->where(fn($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
             ->where(fn($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
             ->get();
 
-        $onlinePaymentEnabled = \App\Models\Retail\Integration::where('business_id', $b->id)
+        $onlinePaymentEnabled = app(\App\Services\Public\Business\Admin\Settings\Business\BusinessDate\BranchDayService::class)->gatewayAvailable($b) && !app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\OnlineOrderList\OnlineOrderApprovalService::class)->required($b) && \App\Models\Retail\Integration::where('business_id', $b->id)
             ->where('provider', 'sslcommerz')
             ->where('is_active', true)
             ->exists();
@@ -86,6 +86,7 @@ class ShopController extends Controller
         }
 
         if ($d['payment_choice'] === 'sslcommerz') {
+            if(!app(\App\Services\Public\Business\Admin\Settings\Business\BusinessDate\BranchDayService::class)->gatewayAvailable($b))throw \Illuminate\Validation\ValidationException::withMessages(['payment'=>'Online prepayment is unavailable while the fulfillment branch uses independent day closing.']);
             app(\App\Services\SslCommerz::class)->integration($b);
         }
 
@@ -93,7 +94,7 @@ class ShopController extends Controller
         if ($customer && (int)$customer->business_id === (int)$b->id && $customer->is_active && $customer->approval_status === 'Approved') {
             $d['customer_id'] = $customer->id;
         }
-        $order = $sales->create($b, $d, 'online');
+        $order = app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\OnlineOrderList\OnlineOrderApprovalService::class)->checkout($b,$d);
 
         if (!empty($d['request_key'])) {
             \App\Models\Retail\AbandonedCart::where('business_id', $b->id)

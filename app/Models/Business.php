@@ -22,6 +22,9 @@ class Business extends Model
 
     protected static function booted(): void
     {
+        static::created(function(self $business) {
+            $branches=app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class);if($branches->ready()){ $branches->ensureDefault($business); app(\App\Services\Public\Business\Admin\Inventory\Movements\Inventory::class)->main($business); }
+        });
         static::saving(function (self $business) {
             if (in_array(strtolower((string) $business->domain), config('saas.reserved_subdomains', []), true)) {
                 throw ValidationException::withMessages(['code' => 'This subdomain is reserved. Please choose another name.']);

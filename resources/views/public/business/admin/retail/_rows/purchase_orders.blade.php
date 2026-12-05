@@ -1,1 +1,0 @@
-<a class="ret-btn alt" href="{{ route('business.admin.purchase.purchase-orders.po-list.show',['record'=>$record->id]) }}">{{ t('Open','খুলুন') }}</a>

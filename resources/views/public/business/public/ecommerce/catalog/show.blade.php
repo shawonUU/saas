@@ -2,7 +2,7 @@
 @section('title',$item->name)
 @php
 $detailBrand=app(\App\Services\Public\Business\Admin\Settings\Business\GeneralSettings\BrandingService::class);
-$selectedVariant=$item->variants->first(fn($v)=>!$item->track_stock||(float)$v->stock>0)??$item->variants->first();
+$selectedVariant=$item->variants->first(fn($v)=>!$item->track_stock||(float)($v->sellable_stock ?? $v->stock)>0)??$item->variants->first();
 $detailPhoto=$detailBrand->imageUrl($selectedVariant?->image_path?:$item->image_url);
 $detailPrice=(float)($selectedVariant?->price??$item->price);
 $detailBefore=(float)($item->compare_at_price??0);
@@ -33,16 +33,16 @@ $gallery=collect([$item->image_url])->merge($item->variants->pluck('image_path')
  <div class="pdp-size-list">
  @foreach($colorGroups as $colorId=>$variants)
  @foreach($variants->sortBy(fn($v)=>$v->size?->name??'',SORT_NATURAL) as $variant)
- @php $available=!$item->track_stock||(float)$variant->stock>0; @endphp
+ @php $available=!$item->track_stock||(float)($variant->sellable_stock ?? $variant->stock)>0; @endphp
  <div class="pdp-size-row" data-color-row="{{ $colorId }}" @if($colorId!=$initialColor) hidden @endif>
  <div class="pdp-size-name">{{ $variant->size?->name??($hasSize?t('No size','সাইজ ছাড়া'):t('Standard','সাধারণ')) }}@if($variants->count()>1 && $variants->where('size_id',$variant->size_id)->count()>1)<small>{{ $variant->sku }}</small>@endif</div>
  <div class="pdp-row-price"><strong>৳ {{ number_format((float)$variant->price,2) }}</strong>@if($detailBefore>$variant->price)<del>৳ {{ number_format($detailBefore,2) }}</del>@endif</div>
- <div class="pdp-row-action"><button type="button" class="pdp-row-add" data-row-variant="{{ $variant->id }}" @disabled(!$available)>🛒 {{ t('Add','যোগ করুন') }}</button><small>{{ !$item->track_stock?t('Available','স্টকে আছে'):($available?t('Stock','স্টক').' '.number_format((float)$variant->stock,3,'.',''):t('Out of stock','স্টক নেই')) }}</small></div>
+ <div class="pdp-row-action"><button type="button" class="pdp-row-add" data-row-variant="{{ $variant->id }}" @disabled(!$available)>🛒 {{ t('Add','যোগ করুন') }}</button><small>{{ !$item->track_stock?t('Available','স্টকে আছে'):($available?t('Stock','স্টক').' '.number_format((float)($variant->sellable_stock ?? $variant->stock),3,'.',''):t('Out of stock','স্টক নেই')) }}</small></div>
  </div>
  @endforeach
  @endforeach
  </div>
- <label class="sf-detail-select" style="display:none">{{ t('Selected Variant','নির্বাচিত ভ্যারিয়েন্ট') }}<select id="sf-detail-variant" data-compare="{{ $detailBefore }}">@foreach($item->variants as $variant)<option value="{{ $variant->id }}" data-stock="{{ $item->track_stock?$variant->stock:99999 }}" data-price="{{ $variant->price }}" data-image="{{ $detailBrand->imageUrl($variant->image_path?:$item->image_url) }}" @selected($selectedVariant?->id===$variant->id) @disabled($item->track_stock && $variant->stock<=0)>{{ collect([$variant->size?->name,$variant->color?->name,$variant->sku])->filter()->implode(' · ') }} · ৳{{ number_format($variant->price,2) }}</option>@endforeach</select></label>
+ <label class="sf-detail-select" style="display:none">{{ t('Selected Variant','নির্বাচিত ভ্যারিয়েন্ট') }}<select id="sf-detail-variant" data-compare="{{ $detailBefore }}">@foreach($item->variants as $variant)<option value="{{ $variant->id }}" data-stock="{{ $item->track_stock?($variant->sellable_stock ?? $variant->stock):99999 }}" data-price="{{ $variant->price }}" data-image="{{ $detailBrand->imageUrl($variant->image_path?:$item->image_url) }}" @selected($selectedVariant?->id===$variant->id) @disabled($item->track_stock && ($variant->sellable_stock ?? $variant->stock)<=0)>{{ collect([$variant->size?->name,$variant->color?->name,$variant->sku])->filter()->implode(' · ') }} · ৳{{ number_format($variant->price,2) }}</option>@endforeach</select></label>
  <div class="sf-pdp-stock" id="sf-detail-stock" style="display:none">{{ t('Choose a variant to see availability','স্টক দেখতে ভ্যারিয়েন্ট বেছে নিন') }}</div><div class="sf-detail-buttons"><button class="sf-btn sf-pdp-add" id="sf-detail-add" style="display:none" data-detail-add data-product="{{ $item->id }}" data-name="{{ $item->name }}" type="button">{{ t('Add to Cart','কার্টে যোগ করুন') }}</button><button class="sf-btn sf-pdp-buy" type="button" data-buy-now style="display:none">{{ t('Buy Now','এখনই কিনুন') }}</button><button class="sf-pdp-wish" type="button" data-wish-toggle data-id="{{ $item->id }}" data-name="{{ $item->name }}" data-price="{{ $detailPrice }}" data-url="{{ route('business.customer.product',['product'=>$item->id]) }}" data-image="{{ $detailPhoto }}" aria-label="Wishlist">♡</button></div>
  </section>
  <aside class="sf-pdp-recommend"><h3>{{ t('Suggestions','আরও পণ্য') }}</h3>@foreach($related->take(12) as $recommendation)<a href="{{ route('business.customer.product',['product'=>$recommendation->id]) }}"><span>@php $rPhoto=$detailBrand->imageUrl($recommendation->image_url?:$recommendation->variants->first()?->image_path); @endphp @if($rPhoto)<img src="{{ $rPhoto }}" alt="">@else  a @endif</span><div><small>{{ $recommendation->name }}</small><strong>৳{{ number_format((float)($recommendation->variants->first()?->price??$recommendation->price),2) }}</strong></div></a>@endforeach</aside>

@@ -50,3 +50,5 @@ Artisan::command('business:employee {businessCode}', function () {
 })->purpose('Create an employee login for an existing business interactively');
 
 require_once __DIR__.'/Public/Business/Admin/Configurations/Products/DemoData/commands.php';
+
+\Illuminate\Support\Facades\Schedule::command('approval:notify-overdue')->everyFifteenMinutes()->withoutOverlapping();

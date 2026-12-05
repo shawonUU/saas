@@ -24,7 +24,7 @@ use App\Models\Module;
 use App\Models\Public\Business\Admin\Configurations\Modifiers\Modifier;
 use App\Models\Public\Business\Admin\Inventory\Movements\Wastage\Wastage;
 use App\Models\Public\Business\Admin\Restaurant\Production\Production;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Models\User;
 use App\Services\BusinessSubscriptionService;
 use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
@@ -32,7 +32,7 @@ use App\Services\Public\Business\Admin\Inventory\Movements\Wastage\WastageServic
 use App\Services\Public\Business\Admin\Restaurant\Dining\Reservations\ReservationService;
 use App\Services\Public\Business\Admin\Restaurant\Production\ProductionService;
 use App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantPosService;
-use App\Services\Public\Business\Admin\Sales\Returns\NewReturn\Returns;
+use App\Services\Public\Business\Admin\Sales\Returns\Returns;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -113,7 +113,8 @@ class RestaurantOperationsTest extends TestCase
 
     public function test_production_uses_the_common_stock_ledger_once_and_updates_weighted_food_cost(): void
     {
-        [$business] = $this->tenant('production');
+        [$business,$actor] = $this->tenant('production');
+        $this->feature($business,'restaurant','production');
         $ingredient = $this->variant($business, 'Rice', true, 10, 20);
         $food = $this->variant($business, 'Prepared rice', false, 40, 2);
         $this->recipe($business, $food, $ingredient, 2);
@@ -121,8 +122,8 @@ class RestaurantOperationsTest extends TestCase
         $data = ['food_variant_id' => $food->id, 'warehouse_id' => $warehouse->id,
             'quantity' => 3, 'request_key' => (string) Str::uuid()];
 
-        $production = app(ProductionService::class)->post($business, $data);
-        $this->assertSame($production->id, app(ProductionService::class)->post($business, $data)->id);
+        $production = app(ProductionService::class)->post($business, $data,$actor);
+        $this->assertSame($production->id, app(ProductionService::class)->post($business, $data,$actor)->id);
         $this->assertEquals(14, $ingredient->fresh()->stock);
         $this->assertEquals(5, $food->fresh()->stock);
         $this->assertEquals(28, $food->fresh()->cost);
@@ -135,14 +136,15 @@ class RestaurantOperationsTest extends TestCase
 
     public function test_production_stock_shortage_rolls_back_the_entire_batch(): void
     {
-        [$business] = $this->tenant('shortage');
+        [$business,$actor] = $this->tenant('shortage');
+        $this->feature($business,'restaurant','production');
         $ingredient = $this->variant($business, 'Flour', true, 10, 1);
         $food = $this->variant($business, 'Bread', false, 40, 0);
         $this->recipe($business, $food, $ingredient, 2);
         $data = ['food_variant_id' => $food->id, 'warehouse_id' => app(Inventory::class)->main($business)->id,
             'quantity' => 1, 'request_key' => (string) Str::uuid()];
 
-        $this->assertRejected(fn () => app(ProductionService::class)->post($business, $data), 'stock');
+        $this->assertRejected(fn () => app(ProductionService::class)->post($business, $data,$actor), 'stock');
         $this->assertEquals(1, $ingredient->fresh()->stock);
         $this->assertEquals(0, $food->fresh()->stock);
         $this->assertEquals(40, $food->fresh()->cost);
@@ -152,7 +154,8 @@ class RestaurantOperationsTest extends TestCase
 
     public function test_production_rejects_a_foreign_warehouse_without_any_stock_change(): void
     {
-        [$business] = $this->tenant('warehouseowner');
+        [$business,$actor] = $this->tenant('warehouseowner');
+        $this->feature($business,'restaurant','production');
         [$other] = $this->tenant('warehouseother');
         $ingredient = $this->variant($business, 'Milk', true, 10, 5);
         $food = $this->variant($business, 'Dessert', false, 0, 0);
@@ -160,9 +163,10 @@ class RestaurantOperationsTest extends TestCase
 
         try {
             app(ProductionService::class)->post($business, ['food_variant_id' => $food->id,
-                'warehouse_id' => app(Inventory::class)->main($other)->id, 'quantity' => 1, 'request_key' => (string) Str::uuid()]);
+                'warehouse_id' => app(Inventory::class)->main($other)->id, 'quantity' => 1, 'request_key' => (string) Str::uuid()],$actor);
             $this->fail('A foreign warehouse must be rejected.');
-        } catch (ModelNotFoundException) {
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('warehouse_id',$e->errors());
             $this->assertEquals(5, $ingredient->fresh()->stock);
             $this->assertDatabaseCount('restaurant_productions', 0);
         }
@@ -170,13 +174,14 @@ class RestaurantOperationsTest extends TestCase
 
     public function test_wastage_posts_a_single_balanced_expense_and_stock_deduction(): void
     {
-        [$business] = $this->tenant('wastage');
+        [$business,$actor] = $this->tenant('wastage');
+        $this->feature($business,'inventory','movements','wastage');
         $ingredient = $this->variant($business, 'Vegetables', true, 10, 10);
         $data = ['variant_id' => $ingredient->id, 'warehouse_id' => app(Inventory::class)->main($business)->id,
             'quantity' => 2.5, 'reason' => 'Spoiled during storage', 'request_key' => (string) Str::uuid()];
 
-        $record = app(WastageService::class)->post($business, $data);
-        $this->assertSame($record->id, app(WastageService::class)->post($business, $data)->id);
+        $record = app(WastageService::class)->post($business, $data,$actor);
+        $this->assertSame($record->id, app(WastageService::class)->post($business, $data,$actor)->id);
         $this->assertEquals(7.5, $ingredient->fresh()->stock);
         $journal = Journal::where('business_id', $business->id)->where('source_type', 'restaurant_wastage')->sole();
         $this->assertEquals(25, JournalLine::where('journal_id', $journal->id)->sum('debit'));
@@ -186,7 +191,7 @@ class RestaurantOperationsTest extends TestCase
 
         $this->assertRejected(fn () => app(WastageService::class)->post($business, array_replace($data, [
             'quantity' => 20, 'request_key' => (string) Str::uuid(),
-        ])), 'stock');
+        ]),$actor), 'stock');
         $this->assertSame(1, Wastage::count());
         $this->assertSame(1, Journal::where('source_type', 'restaurant_wastage')->count());
         $this->assertEquals(7.5, $ingredient->fresh()->stock);

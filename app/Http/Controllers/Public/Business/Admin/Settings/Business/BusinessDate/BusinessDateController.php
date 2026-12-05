@@ -13,9 +13,11 @@ use Illuminate\Validation\Rule;
 
 class BusinessDateController extends Controller
 {
-    public function index(Request $request, Access $access, BusinessDateService $days): View
+    public function index(Request $request, Access $access, BusinessDateService $days): View|RedirectResponse
     {
         $data = $access->check($request, 'settings', 'business', 'business-date');
+        $branches=app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class);
+        if($branches->multiple($data['business'])&&(!$branches->global($data['business'],$data['user'])||!$branches->current($data['business'])?->is_default))return redirect()->route('business.admin.settings.business.business-date.branch.index',['business'=>$data['business']->domain]);
         $state = $days->current($data['business']);
         $data['state'] = $state;
         $data['dayStatus'] = $days->status($state);

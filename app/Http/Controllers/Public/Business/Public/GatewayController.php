@@ -2,7 +2,7 @@
 namespace App\Http\Controllers\Public\Business\Public;
 use App\Http\Controllers\Controller;
 use App\Models\Accounts\GatewayPayment;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\SslCommerz;
 use Illuminate\Http\Request;
 

@@ -6,12 +6,17 @@ use Illuminate\Support\Facades\Route;
 $domain = config('saas.domain');
 
 Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'business.audit.context'])->group(function () {
-    Route::middleware(['portal.auth:business_admin', 'auth.session', 'business.approval.context'])->group(function () {
+    Route::middleware(['portal.auth:business_admin', 'auth.session', 'business.branch.context', 'business.approval.context'])->group(function () {
 
         Route::get('/dashboard', [WorkspaceController::class, 'dashboard'])->name('business.admin.dashboard');
 
+        // Session-only preference; it does not mutate any business document.
+        Route::post('/branch-context/switch',[\App\Http\Controllers\Public\Business\Admin\Configurations\Branch\BranchController::class,'switch'])->name('business.admin.branch-context.switch');
+
         // Module groups own the URL and name prefix; included files use relative routes.
         Route::prefix('configurations')->name('business.admin.configurations.')->group(function () {
+            require __DIR__.'/Configurations/Branch/routes.php';
+            require __DIR__.'/Configurations/Warehouse/routes.php';
             require __DIR__.'/Configurations/Customers/routes.php';
             require __DIR__.'/Configurations/Suppliers/routes.php';
             require __DIR__.'/Configurations/Units/routes.php';
@@ -34,15 +39,11 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         });
 
         Route::prefix('sales')->name('business.admin.sales.')->group(function () {
-            require __DIR__.'/Sales/Orders/OrderList/routes.php';
-            require __DIR__.'/Sales/Orders/NewOrder/routes.php';
-            require __DIR__.'/Sales/Orders/OrderDetails/routes.php';
+            require __DIR__.'/Sales/Orders/routes.php';
             require __DIR__.'/Sales/Pos/routes.php';
             require __DIR__.'/Sales/RestaurantPos/routes.php';
-            require __DIR__.'/Sales/Quotations/QuotationList/routes.php';
-            require __DIR__.'/Sales/Quotations/NewQuotation/routes.php';
-            require __DIR__.'/Sales/Returns/ReturnList/routes.php';
-            require __DIR__.'/Sales/Returns/NewReturn/routes.php';
+            require __DIR__.'/Sales/Quotations/routes.php';
+            require __DIR__.'/Sales/Returns/routes.php';
             require __DIR__.'/Sales/Discounts/Coupons/routes.php';
             require __DIR__.'/Sales/Reports/SalesSummary/routes.php';
             require __DIR__.'/Sales/Settings/PosSettings/routes.php';
@@ -67,11 +68,9 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         });
 
         Route::prefix('purchase')->name('business.admin.purchase.')->group(function () {
-            require __DIR__.'/Purchase/PurchaseOrders/PoList/routes.php';
-            require __DIR__.'/Purchase/PurchaseOrders/NewPo/routes.php';
-            require __DIR__.'/Purchase/Receiving/GrnList/routes.php';
-            require __DIR__.'/Purchase/Receiving/NewGrn/routes.php';
-            require __DIR__.'/Purchase/PurchaseReturns/PurchaseReturnList/routes.php';
+            require __DIR__.'/Purchase/PurchaseOrders/routes.php';
+            require __DIR__.'/Purchase/Receiving/routes.php';
+            require __DIR__.'/Purchase/PurchaseReturns/routes.php';
         });
 
         Route::prefix('finance')->name('business.admin.finance.')->group(function () {
@@ -104,6 +103,11 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         Route::prefix('logistics')->name('business.admin.logistics.')->group(function () {
             require __DIR__.'/Logistics/Delivery/DeliveryList/routes.php';
             require __DIR__.'/Logistics/Courier/CourierBooking/routes.php';
+        });
+
+        Route::prefix('hr')->name('business.admin.hr.')->group(function () {
+            require __DIR__.'/Hr/Employees/EmployeeList/routes.php';
+            require __DIR__.'/Hr/Attendance/DailyAttendance/routes.php';
         });
 
         Route::prefix('approval')->name('business.admin.approval.')->group(function () {

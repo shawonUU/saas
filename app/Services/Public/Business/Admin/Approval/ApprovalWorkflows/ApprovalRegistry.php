@@ -31,14 +31,17 @@ class ApprovalRegistry
 
     public function forRoute(?string $route): ?array
     {
-        if(isset(self::CHILD_SAFE[$route])) return self::CHILD_SAFE[$route];
+        if(isset(self::CHILD_SAFE[$route])) return in_array(self::CHILD_SAFE[$route]['table'],\App\Services\Public\Business\Admin\Configurations\Approval\MasterDataRegistry::tables(),true)?null:self::CHILD_SAFE[$route];
         $prefix = 'business.admin.configurations.';
         if (!$route || !str_starts_with($route, $prefix) || !str_ends_with($route, '.store')) return null;
         $menu = substr($route, strlen($prefix), -strlen('.store'));
-        return isset(self::SAFE[$menu]) ? ['module' => 'configurations', 'menu' => $menu, 'child' => null, 'table' => self::SAFE[$menu]] : null;
+        return isset(self::SAFE[$menu]) && !isset(\App\Services\Public\Business\Admin\Configurations\Approval\MasterDataRegistry::MODELS[$menu]) ? ['module' => 'configurations', 'menu' => $menu, 'child' => null, 'table' => self::SAFE[$menu]] : null;
     }
 
     public function tables(): array { return array_values(array_unique(array_merge(array_values(self::SAFE), array_column(self::CHILD_SAFE,'table')))); }
+
+    public function triggerTables(): array {return array_values(array_diff($this->tables(),\App\Services\Public\Business\Admin\Configurations\Approval\MasterDataRegistry::tables()));}
+    public function retiredTriggerTables(): array {return array_values(array_diff($this->tables(),$this->triggerTables()));}
 
     public function isSupported(string $type, int $scopeId): bool
     {

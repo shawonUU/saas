@@ -1,1 +1,0 @@
-@if($record->status==='open')<form method="POST" action="{{ route('business.admin.sales.quotations.quotation-list.convert',['record'=>$record->id]) }}">@csrf<button class="ret-btn alt" onclick="return confirm('Convert using current product prices?')">{{ t('Convert to Sale','বিক্রয়ে রূপান্তর') }}</button></form>@endif

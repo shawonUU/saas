@@ -161,15 +161,17 @@
 
                             <td>
                                 <div class="cfg-actions">
-                                    @if($permissions['update'])
+                                    @if(isset($pendingChanges[$record->id]))<span class="cfg-code">{{ t('Pending change','পরিবর্তন অপেক্ষমাণ') }} #{{ $pendingChanges[$record->id]->id }}</span>@endif
+                                    @if($permissions['update'] && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))
                                         <button type="button" class="cfg-btn cfg-edit" data-id="{{ $record->id }}">
                                             {{ t('Edit','সম্পাদনা') }}
                                         </button>
                                     @endif
 
-                                    @if($permissions['delete'])
+                                    @if($permissions['delete'] && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))
                                         <form method="POST" action="{{ route($routePrefix.'.destroy',['business'=>$businessKey,'record'=>$record->id]) }}" class="cfg-delete-form">
                                             @csrf
+                                            <input type="hidden" name="branch_context_id" value="{{ request()->attributes->get('current_branch')?->id }}">
                                             @method('DELETE')
                                             <button type="submit" class="cfg-btn cfg-danger">
                                                 {{ t('Delete','মুছে ফেলুন') }}
@@ -238,6 +240,7 @@
 
         <form class="cfg-form" method="POST" id="cfg-form" action="{{ $storeUrl }}">
             @csrf
+                                            <input type="hidden" name="branch_context_id" value="{{ request()->attributes->get('current_branch')?->id }}">
             <input type="hidden" name="_method" id="cfg-method" value="PUT" disabled/>
             <input type="hidden" name="_cfg_form" value="1"/>
             <input type="hidden" name="form_mode" id="cfg-form-mode" value="create"/>

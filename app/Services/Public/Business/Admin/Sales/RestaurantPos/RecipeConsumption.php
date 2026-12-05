@@ -5,7 +5,7 @@ namespace App\Services\Public\Business\Admin\Sales\RestaurantPos;
 use App\Models\Business;
 use App\Models\Configurations\RecipeItem;
 use App\Models\Configurations\Variant;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
 use Illuminate\Validation\ValidationException;
 
@@ -65,7 +65,7 @@ class RecipeConsumption
                 ]);
             }
             $ingredient = Variant::where('business_id', $business->id)->findOrFail($row['ingredient_variant_id']);
-            app(Inventory::class)->move($business, $ingredient, -$amount, 'ingredient-consumption', $row['cost'], 'order', $order->id, $order->order_no);
+            app(Inventory::class)->move($business, $ingredient, -$amount, 'ingredient-consumption', $row['cost'], 'order', $order->id, $order->order_no, $order->warehouse_id===null?null:(int)$order->warehouse_id);
         }
     }
 }

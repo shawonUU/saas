@@ -19,6 +19,16 @@
         <div class="saas-header-actions" id="saas-header-actions"
              data-notification-url="<?php echo e(route('business.admin.settings.business.notifications.latest', ['business'=>$storeCode])); ?>"
              data-notification-read-all="<?php echo e(route('business.admin.settings.business.notifications.read-all', ['business'=>$storeCode])); ?>">
+            <?php ($locationOptions=request()->attributes->get('available_branches',collect())); ?>
+            <?php if($locationOptions->count()>1): ?>
+                <form method="POST" action="<?php echo e(route('business.admin.branch-context.switch',['business'=>$storeCode])); ?>" style="display:flex;align-items:center;gap:6px;min-width:0"><?php echo csrf_field(); ?>
+                    <select name="branch_id" class="saas-topbar-control" style="max-width:170px;min-width:80px" aria-label="<?php echo e(t('Current branch','বর্তমান শাখা')); ?>" data-current="<?php echo e(request()->attributes->get('current_branch')?->id); ?>" data-confirm="<?php echo e(t('Switch branch? Unsaved changes will be lost.','শাখা পরিবর্তন করবেন? অসংরক্ষিত পরিবর্তন হারিয়ে যাবে।')); ?>" onchange="if(confirm(this.dataset.confirm)){this.form.submit()}else{this.value=this.dataset.current}">
+                        <?php $__currentLoopData = $locationOptions; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $location): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($location->id); ?>" <?php if((int)$location->id===(int)request()->attributes->get('current_branch')?->id): echo 'selected'; endif; ?>><?php echo e(navName($location)); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                    </select><noscript><button type="submit" class="saas-topbar-control"><?php echo e(t('Switch','বদলান')); ?></button></noscript>
+                </form>
+            <?php elseif(request()->attributes->get('multiple_branches')&&request()->attributes->get('current_branch')): ?>
+                <span class="saas-topbar-control" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="<?php echo e(navName(request()->attributes->get('current_branch'))); ?>"><?php echo e(navName(request()->attributes->get('current_branch'))); ?></span>
+            <?php endif; ?>
             <div class="saas-topbar-preferences" aria-label="<?php echo e(t('Display preferences', 'ডিসপ্লে সেটিংস')); ?>">
                 <button type="button" id="theme-toggle" class="saas-topbar-control saas-topbar-theme" aria-pressed="false"
                         aria-label="<?php echo e(t('Toggle dark and light mode', 'ডার্ক ও লাইট মোড পরিবর্তন করুন')); ?>">

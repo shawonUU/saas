@@ -10,6 +10,6 @@ class VerifyBusinessApproval extends Command
     {
         $missing=$service->verify();if(isset($missing['error'])){$this->error($missing['error']);return self::FAILURE;}
         if($missing){foreach($missing as $name)$this->error('Missing: '.$name);return self::FAILURE;}
-        $this->info('Approval INSERT/UPDATE triggers present. Run an actual Create/Approve smoke test before production.');return self::SUCCESS;
+        $this->info('Approval trigger verification passed. No legacy master approval triggers should remain. Run document Create/Approve smoke tests before production.');return self::SUCCESS;
     }
 }

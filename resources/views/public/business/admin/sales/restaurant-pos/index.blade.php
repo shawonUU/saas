@@ -25,6 +25,20 @@
             <div><p class="rpos-eyebrow">{{ t($business->name,$business->name_bn) }}</p><h1>{{ t('Restaurant POS','রেস্টুরেন্ট পস') }}</h1></div>
         </div>
         <div class="rpos-utilities">
+            <a class="ret-btn alt" href="{{ route('business.admin.dashboard',['business'=>$key]) }}">{{ t('Dashboard','ড্যাশবোর্ড') }}</a>
+            <span class="rst-muted">{{ request()->attributes->get('current_branch')?->name }}</span>
+            @if(request()->attributes->get('available_branches',collect())->count()>1)
+            <form id="rpos-branch-switch" method="POST" action="{{ route('business.admin.branch-context.switch',['business'=>$key]) }}">@csrf
+                <select name="branch_id" class="ret-input" aria-label="{{ t('Current branch','বর্তমান শাখা') }}" data-current="{{ request()->attributes->get('current_branch')?->id }}">
+                    @foreach(request()->attributes->get('available_branches') as $location)<option value="{{ $location->id }}" @selected((int)$location->id===(int)request()->attributes->get('current_branch')?->id)>{{ $location->name }}</option>@endforeach
+                </select><noscript><button type="submit">{{ t('Switch','বদলান') }}</button></noscript>
+            </form>
+            @endif
+            @if($warehouseChoices->count()>1)
+            <label class="rst-muted" for="rpos-warehouse">{{ t('Selling warehouse','বিক্রয় গুদাম') }}</label><select id="rpos-warehouse" class="ret-input" aria-label="{{ t('Selling warehouse','বিক্রয় গুদাম') }}">
+                @foreach($warehouseChoices as $location)<option value="{{ $location->id }}" @selected((int)$location->id===(int)$warehouse->id)>{{ $location->name }}</option>@endforeach
+            </select>
+            @else<span class="rst-muted">{{ $warehouse->name }}</span>@endif
             <a class="ret-btn alt rpos-kitchen-link" href="{{ route('business.admin.restaurant.kitchen-display.kitchen-tickets.index',['business'=>$key]) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0M3 17h18M5 20h14M12 3v3" stroke-linecap="round"/></svg><span>{{ t('Kitchen','কিচেন') }}</span></a>
             <button type="button" id="rpos-shortcuts" class="ret-btn alt rpos-shortcuts-button" title="{{ t('Keyboard shortcuts','কিবোর্ড শর্টকাট') }}" aria-label="{{ t('Keyboard shortcuts','কিবোর্ড শর্টকাট') }}"><span aria-hidden="true">⌨</span></button>
             <button type="button" id="theme-toggle" class="ret-btn alt rpos-theme" aria-label="{{ t('Toggle light and dark mode','লাইট ও ডার্ক মোড বদলান') }}" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.5 13a8.5 8.5 0 1 1-9.5-9.5A6.5 6.5 0 0 0 20.5 13Z" stroke-linejoin="round"/></svg><span id="theme-label">{{ t('Dark','ডার্ক') }}</span></button>

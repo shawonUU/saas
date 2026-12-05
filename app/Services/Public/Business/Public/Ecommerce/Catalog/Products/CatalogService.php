@@ -14,14 +14,14 @@ class CatalogService
     {
         return Product::query()->where('business_id', $business->id)->where('is_active', true)->where('is_ingredient', false)
             ->whereHas('variants', fn ($q) => $q->where('is_active', true))
-            ->with(['variants' => fn ($q) => $q->where('is_active', true)->with('size', 'color')->orderBy('price')]);
+            ->with(['variants' => fn ($q) => app(\App\Services\Public\Business\Admin\Configurations\Branch\PrimaryWarehouseAvailability::class)->selectStock($business,$q->where('is_active', true)->with('size', 'color')->orderBy('price'))]);
     }
 
     public function categories(Business $b)
     {
-        $categories = DB::table('config_categories')->where('business_id', $b->id)->where('is_active', true)->orderBy('name')->get();
+        $categories = DB::table('config_categories')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id', $b->id)->where('is_active', true)->orderBy('name')->get();
         $ids = $categories->pluck('id')->all();
-        $subcategories = $ids ? DB::table('config_sub_categories')->where('business_id', $b->id)->where('is_active', true)->whereIn('category_id', $ids)->orderBy('name')->get()->groupBy('category_id') : collect();
+        $subcategories = $ids ? DB::table('config_sub_categories')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id', $b->id)->where('is_active', true)->whereIn('category_id', $ids)->orderBy('name')->get()->groupBy('category_id') : collect();
 
         return $categories->map(function ($category) use ($subcategories) {
             $category->children = $subcategories->get($category->id, collect());
@@ -43,7 +43,7 @@ class CatalogService
         }
         if ($sub = $r->integer('sub_category')) {
             $query->where('sub_category_id', function ($q) use ($b, $sub, $category) {
-                $q->select('id')->from('config_sub_categories')->where('business_id', $b->id)->where('id', $sub)->when($category, fn ($x) => $x->where('category_id', $category))->limit(1);
+                $q->select('id')->from('config_sub_categories')->where('business_id', $b->id)->where('approval_status','Approved')->where('is_active',true)->whereNull('deleted_at')->where('id', $sub)->when($category, fn ($x) => $x->where('category_id', $category))->limit(1);
             });
         }
         switch ($r->query('sort')) {
@@ -77,11 +77,12 @@ class CatalogService
 
     public function shippings(Business $b)
     {
-        return DB::table('config_shipping_methods')->where('business_id', $b->id)->where('is_active', true)->orderBy('charge')->get();
+        return DB::table('config_shipping_methods')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id', $b->id)->where('is_active', true)->orderBy('charge')->get();
     }
 
     public function onlinePayment(Business $b): bool
     {
+        if(app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\OnlineOrderList\OnlineOrderApprovalService::class)->required($b))return false;
         return Integration::where('business_id', $b->id)->where('provider', 'sslcommerz')->where('is_active', true)->exists();
     }
 }

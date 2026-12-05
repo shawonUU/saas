@@ -91,6 +91,7 @@ class BusinessRegistrationController extends Controller
             // Activation and feature snapshot happen in this same transaction.
             // A failed activation rolls back business, role and owner creation.
             $subscriptions->activateBasic($business);
+            app(\App\Services\Public\Business\Admin\Inventory\Movements\Inventory::class)->main($business);
             if (in_array($business->category?->slug, ['retail','grocery','ecommerce','online-store'], true)) {
                 app(Accounting::class)->ensure($business);
             }

@@ -7,6 +7,7 @@ use App\Models\Business;
 use App\Models\BusinessCustomer;
 use App\Models\Configurations\Category;
 use App\Models\Configurations\DiningArea;
+use App\Services\Public\Business\Admin\Configurations\Branch\{RestaurantBranch,DocumentLocation};
 use App\Models\Configurations\DiningTable;
 use App\Models\Configurations\KitchenStation;
 use App\Models\Configurations\PaymentMethod;
@@ -14,8 +15,8 @@ use App\Models\Configurations\Tax;
 use App\Models\Configurations\Variant;
 use App\Models\Public\Business\Admin\Configurations\Modifiers\Modifier;
 use App\Models\Public\Business\Admin\Restaurant\Dining\Reservations\Reservation;
-use App\Models\Sales\Order;
-use App\Models\Sales\OrderItem;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\OrderItem;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
 use App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantOrderPricing;
 use App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantPosService;
@@ -35,29 +36,33 @@ class RestaurantPosController extends Controller
         $business = $context['business'];
         $context['title'] = t('Restaurant POS', 'রেস্টুরেন্ট পস');
         $context['permissions'] = $this->access->permissions($context, 'sales', 'restaurant-pos');
-        $context['variants'] = $this->variants($business);
-        $context['posSettings'] = $workflow->settings($business);
+        $context['variants'] = app(\App\Services\Public\Business\Admin\Configurations\Products\BranchCatalogPricing::class)->visible($business,app(RestaurantBranch::class)->id($business,$context['user']),$this->variants($business));
+        $context['posSettings'] = $workflow->settings($business,app(RestaurantBranch::class)->id($business,$context['user']));
+        $context['billApprovalRequired']=app(\App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantBillApprovalService::class)->required($business);
         $context['popularVariantIds'] = $this->popularVariantIds($business, $context['variants']);
-        $context['stocks'] = $this->pos->availability($business, $context['variants']);
-        $context['categories'] = Category::where('business_id', $business->id)->where('is_active', true)->orderBy('name')->get()
+        $context['categories'] = Category::where('business_id', $business->id)->where('is_active', true)->where('approval_status','Approved')->orderBy('name')->get()
             ->mapWithKeys(fn (Category $category): array => [$category->id => t($category->name, $category->name_bn)]);
-        $context['areas'] = DiningArea::where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')->orderBy('name')->get();
+        $context['areas'] = DiningArea::where('business_id', $business->id)->where('branch_id',app(RestaurantBranch::class)->id($business))->where('is_active', true)->where('approval_status', 'Approved')->orderBy('name')->get();
         $context['tables'] = $this->diningTables($business);
         $context['tableState'] = $this->tableState($business, $context['tables']);
         $context['stations'] = KitchenStation::where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')->orderBy('name')->get();
         $context['customers'] = BusinessCustomer::where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')->orderBy('name')->get(['id', 'name', 'name_bn', 'phone', 'address']);
-        $context['taxes'] = Tax::where('business_id', $business->id)->where('is_active', true)->orderBy('name')->get();
+        $context['taxes'] = Tax::where('business_id', $business->id)->where('is_active', true)->where('approval_status','Approved')->orderBy('name')->get();
         $context['modifiers'] = Modifier::where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')->orderBy('name')->get();
         $context['paymentMethods'] = PaymentMethod::where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')->orderBy('name')->get();
-        $openOrders = Order::where('business_id', $business->id)->where('channel', 'restaurant')->whereIn('status', ['draft', 'confirmed'])
+        $locations=app(RestaurantBranch::class);$openOrders=$locations->workspaceOrders(Order::query(),$business,$context['user'])->whereIn('status', ['draft', 'confirmed'])
             ->where(fn ($query) => $query->whereNull('restaurant_closed_at')->orWhereRaw('total > paid + credited'))
             ->latest('id')->limit(100)->get();
         $context['openOrders'] = $this->pos->snapshots($business, $openOrders);
-        $parameters = $request->validate(['order' => 'nullable|integer|min:1', 'reservation' => 'nullable|integer|min:1', 'table' => 'nullable|integer|min:1']);
+        $parameters = $request->validate(['order' => 'nullable|integer|min:1', 'reservation' => 'nullable|integer|min:1', 'table' => 'nullable|integer|min:1','warehouse_id'=>'nullable|integer|min:1']);
         $context['reservation'] = ! empty($parameters['reservation'])
-            ? Reservation::where('business_id', $business->id)->whereIn('status', ['confirmed', 'seated'])->where('is_active', true)->whereNull('deleted_at')->findOrFail($parameters['reservation']) : null;
+            ? Reservation::where('business_id', $business->id)->where('branch_id',$locations->id($business))->whereIn('status', ['confirmed', 'seated'])->where('is_active', true)->whereNull('deleted_at')->findOrFail($parameters['reservation']) : null;
         $selectedId = $parameters['order'] ?? $context['reservation']?->order_id;
-        $context['selectedOrder'] = $selectedId ? $this->pos->snapshot($business, $this->pos->find($business, (int) $selectedId)) : null;
+        $selected=$selectedId?$this->pos->find($business,(int)$selectedId):null;
+        $context['selectedOrder']=$selected?$this->pos->snapshot($business,$selected):null;
+        $context['warehouseChoices']=app(DocumentLocation::class)->choices($business,$context['user'])->get();
+        $context['warehouse']=$locations->warehouse($business,$context['user'],$selected?->warehouse_id?(int)$selected->warehouse_id:(isset($parameters['warehouse_id'])?(int)$parameters['warehouse_id']:null));
+        $context['stocks']=$this->pos->availability($business,$context['variants'],(int)$context['warehouse']->id);
 
         return view('public.business.admin.sales.restaurant-pos.index', $context);
     }
@@ -83,13 +88,15 @@ class RestaurantPosController extends Controller
         $orderId = $request->validate(['order_id' => 'nullable|integer|min:1'])['order_id'] ?? null;
         $order = $orderId ? $this->pos->find($context['business'], (int) $orderId) : null;
 
-        return response()->json(array_merge(['success' => true], $pricing->quote($context['business'], $data, $order)));
+        if($order&&$order->warehouse_id!==null&&isset($data['warehouse_id'])&&(int)$data['warehouse_id']!==(int)$order->warehouse_id)abort(422,'Select the original order warehouse.');
+        $warehouse=app(RestaurantBranch::class)->warehouse($context['business'],$context['user'],$order?->warehouse_id?(int)$order->warehouse_id:(isset($data['warehouse_id'])?(int)$data['warehouse_id']:null));
+        return response()->json(array_merge(['success' => true], $pricing->quote($context['business'], $data, $order,(int)$warehouse->branch_id)));
     }
 
     public function store(Request $request): JsonResponse
     {
         $context = $this->access->check($request, 'sales', 'restaurant-pos', null, 'create');
-        $order = $this->pos->save($context['business'], $this->draftData($request, 'store'));
+        $order = $this->pos->save($context['business'], $this->draftData($request, 'store'),null,$context['user']);
 
         return $this->result($request, $context['business'], $order, t('Order saved.', 'অর্ডার সংরক্ষিত হয়েছে।'));
     }
@@ -97,7 +104,7 @@ class RestaurantPosController extends Controller
     public function update(Request $request, string $business, int $order): JsonResponse
     {
         $context = $this->access->check($request, 'sales', 'restaurant-pos', null, 'update');
-        $saved = $this->pos->save($context['business'], $this->draftData($request, 'update'), $order);
+        $saved = $this->pos->save($context['business'], $this->draftData($request, 'update'), $order,$context['user']);
 
         return $this->result($request, $context['business'], $saved, t('Order updated.', 'অর্ডার হালনাগাদ হয়েছে।'));
     }
@@ -113,9 +120,9 @@ class RestaurantPosController extends Controller
     public function checkout(Request $request, string $business, int $order): JsonResponse
     {
         $context = $this->access->check($request, 'sales', 'restaurant-pos', null, 'create');
-        $saved = $this->pos->checkout($context['business'], $order, $this->paymentData($request));
-
-        return $this->result($request, $context['business'], $saved, t('Bill confirmed.', 'বিল নিশ্চিত হয়েছে।'), true);
+        $saved = app(\App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantBillApprovalService::class)->submitBill($context['business'],$context['user'],$order,$this->paymentData($request));
+        $message=$saved->status==='confirmed'?t('Bill confirmed.','বিল নিশ্চিত হয়েছে।'):t('Bill saved. Awaiting approval; no payment or stock posted.','বিল সংরক্ষিত। অনুমোদনের অপেক্ষায়; কোনো পেমেন্ট বা স্টক পোস্ট হয়নি।');
+        return $this->result($request,$context['business'],$saved,$message,true);
     }
 
     public function pay(Request $request, string $business, int $order): JsonResponse
@@ -177,7 +184,10 @@ class RestaurantPosController extends Controller
         $context = $this->access->check($request, 'sales', 'restaurant-pos');
         $context['title'] = $name === 'receipt' ? t('Restaurant bill', 'রেস্তোরাঁর বিল') : t('Kitchen order ticket', 'কিচেন অর্ডার টিকিট');
         $context['order'] = $this->pos->find($context['business'], $id);
+        if($name==='kot' && $context['order']->status==='draft' && ($context['order']->posting_status!==null || app(\App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantBillApprovalService::class)->required($context['business']))) abort(422,t('Approve the bill before printing a kitchen ticket.','কিচেন টিকিট প্রিন্ট করার আগে বিল অনুমোদন করুন।'));
         $context['orderData'] = $this->pos->snapshot($context['business'], $context['order']);
+        $context['branchName']=$context['order']->branch_id?\Illuminate\Support\Facades\DB::table('branches')->where('business_id',$context['business']->id)->where('id',$context['order']->branch_id)->value('name'):null;
+        $context['warehouseName']=$context['order']->warehouse_id?\Illuminate\Support\Facades\DB::table('warehouses')->where('business_id',$context['business']->id)->where('id',$context['order']->warehouse_id)->value('name'):null;
 
         return view('public.business.admin.sales.restaurant-pos.'.$name, $context);
     }
@@ -191,7 +201,7 @@ class RestaurantPosController extends Controller
             'kot_url' => route('business.admin.sales.restaurant-pos.kot', $parameters),
         ];
         if ($withStocks) {
-            $data['stocks'] = (object) $this->pos->availability($business, $this->variants($business));
+            $data['stocks'] = (object) $this->pos->availability($business, $this->variants($business),$order->warehouse_id===null?null:(int)$order->warehouse_id);
         }
 
         return response()->json($data);
@@ -213,7 +223,7 @@ class RestaurantPosController extends Controller
 
         return OrderItem::where('business_id', $business->id)->whereIn('variant_id', $variants->modelKeys())
             ->where(fn ($query) => $query->whereNull('kitchen_status')->orWhere('kitchen_status', '!=', 'void'))
-            ->whereIn('order_id', Order::select('id')->where('business_id', $business->id)->where('channel', 'restaurant')
+            ->whereIn('order_id', app(RestaurantBranch::class)->workspaceOrders(Order::select('id'),$business)
                 ->where('status', 'confirmed')->where('posted_at', '>=', now()->subDays(30)))
             ->whereColumn('quantity', '>', 'returned_quantity')
             ->select('variant_id')->selectRaw('SUM(quantity - returned_quantity) AS sold_quantity')
@@ -223,8 +233,8 @@ class RestaurantPosController extends Controller
 
     private function diningTables(Business $business): Collection
     {
-        return DiningTable::with('diningArea')->where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')
-            ->whereHas('diningArea', fn ($query) => $query->where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved'))
+        return DiningTable::with('diningArea')->where('business_id', $business->id)->where('branch_id',app(RestaurantBranch::class)->id($business))->where('is_active', true)->where('approval_status', 'Approved')
+            ->whereHas('diningArea', fn ($query) => $query->where('business_id', $business->id)->where('branch_id',app(RestaurantBranch::class)->id($business))->where('is_active', true)->where('approval_status', 'Approved'))
             ->orderBy('dining_area_id')->orderBy('name')->get();
     }
 
@@ -232,10 +242,10 @@ class RestaurantPosController extends Controller
     {
         $tables ??= $this->diningTables($business);
         $now = now();
-        $occupied = Order::where('business_id', $business->id)->where('channel', 'restaurant')->whereIn('status', ['draft', 'confirmed'])
+        $occupied = app(RestaurantBranch::class)->workspaceOrders(Order::query(),$business)->whereIn('status', ['draft', 'confirmed'])
             ->whereNull('restaurant_closed_at')->whereIn('dining_table_id', $tables->modelKeys())->orderBy('id')->get();
         $orders = collect($this->pos->snapshots($business, $occupied))->keyBy('dining_table_id');
-        $reservations = Reservation::where('business_id', $business->id)->whereIn('dining_table_id', $tables->modelKeys())
+        $reservations = Reservation::where('business_id', $business->id)->where('branch_id',app(RestaurantBranch::class)->id($business))->whereIn('dining_table_id', $tables->modelKeys())
             ->whereIn('status', ['confirmed', 'seated'])->where('is_active', true)->where('approval_status', 'Approved')->whereNull('deleted_at')
             ->where('starts_at', '<=', $now)->where('ends_at', '>', $now)->orderBy('starts_at')->orderBy('id')->get()->groupBy('dining_table_id');
 
@@ -274,7 +284,7 @@ class RestaurantPosController extends Controller
         return $request->validate([
             'request_key' => ($operation === 'store' ? 'required' : 'nullable').'|uuid',
             'version' => ($operation === 'update' ? 'required' : 'nullable').'|integer|min:1',
-            'reservation_id' => 'nullable|integer|min:1', 'service_type' => 'required|in:dine_in,takeaway,delivery',
+            'warehouse_id'=>'nullable|integer|min:1','reservation_id' => 'nullable|integer|min:1', 'service_type' => 'required|in:dine_in,takeaway,delivery',
             'dining_table_id' => 'nullable|integer|min:1', 'guest_count' => 'required|integer|min:1|max:1000',
             'customer_id' => 'nullable|integer|min:1', 'customer_name' => 'nullable|string|max:255',
             'customer_phone' => 'nullable|string|max:40', 'customer_address' => 'nullable|string|max:2000',

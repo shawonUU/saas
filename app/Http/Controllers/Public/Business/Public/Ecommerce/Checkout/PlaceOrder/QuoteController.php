@@ -13,12 +13,12 @@ class QuoteController extends Controller {
   $subtotal=0;
   foreach($data['items'] as $line){
    $v=Variant::where('business_id',$business->id)->where('is_active',true)->with('product')->findOrFail($line['variant_id']);
-   if(!$v->product||!$v->product->is_active||($v->product->track_stock&&(float)$v->stock<(int)$line['quantity']))throw ValidationException::withMessages(['items'=>'Product unavailable or stock insufficient.']);
+   if(!$v->product||!$v->product->is_active||($v->product->track_stock&&app(\App\Services\Public\Business\Admin\Configurations\Branch\PrimaryWarehouseAvailability::class)->quantity($business,$v)<(int)$line['quantity']))throw ValidationException::withMessages(['items'=>'Product unavailable or stock insufficient.']);
    $subtotal+=round((float)$v->price*(int)$line['quantity'],2);
   }
   $subtotal=round($subtotal,2);$shipping=0;
   if(!empty($data['shipping_method_id'])){
-   $method=DB::table('config_shipping_methods')->where('business_id',$business->id)->where('is_active',true)->find($data['shipping_method_id']);
+   $method=DB::table('config_shipping_methods')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id',$business->id)->where('is_active',true)->find($data['shipping_method_id']);
    if(!$method)throw ValidationException::withMessages(['shipping_method_id'=>'Invalid delivery method.']);
    $shipping=round((float)$method->charge,2);
   }

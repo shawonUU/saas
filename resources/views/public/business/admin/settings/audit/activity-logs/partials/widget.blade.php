@@ -10,6 +10,7 @@
             $auditAllowed = (bool) $auditMenu?->children->contains('slug','activity-logs');
         }
     }
+    if($auditAllowed&&request()->attributes->get('multiple_branches')&&(!app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->global($auditBusiness,$auditUser)||!request()->attributes->get('current_branch')?->is_default))$auditAllowed=false;
 @endphp
 @if($auditAllowed)
 <style>

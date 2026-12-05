@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Accounts\GatewayPayment;
 use App\Models\Business;
 use App\Models\Retail\Integration;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\Public\Business\Admin\Finance\Payments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -32,14 +32,20 @@ return $i;
     public function start(Business $b, Order $order): string
     {
         $i = $this->integration($b);
-        if (! filter_var($order->customer_email, FILTER_VALIDATE_EMAIL)) {
-            throw ValidationException::withMessages(['payment' => 'A valid email is required for online payment.']);
-        }$amount = round((float) $order->total - (float) $order->paid - (float) $order->credited, 2);
-        if ($amount < 1) {
-            throw ValidationException::withMessages(['payment' => 'No payable balance or below minimum gateway amount.']);
-        }
-        $tran = 'SAAS'.Str::upper(Str::random(22));
-        $transaction = GatewayPayment::create(['business_id' => $b->id, 'order_id' => $order->id, 'tran_id' => $tran, 'status' => 'initiated', 'amount' => $amount]);
+        [$order,$amount,$tran,$transaction]=DB::transaction(function()use($b,$order){
+            Business::whereKey($b->id)->lockForUpdate()->firstOrFail();
+            $order=Order::where('business_id',$b->id)->where('channel','online')->whereNull('deleted_at')->lockForUpdate()->findOrFail($order->id);
+            app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->identity($b,$order);
+            if(!app(\App\Services\Public\Business\Admin\Settings\Business\BusinessDate\BranchDayService::class)->gatewayAvailable($b,$order->branch_id===null?null:(int)$order->branch_id))throw ValidationException::withMessages(['payment'=>'Online prepayment is unavailable while the fulfillment branch uses independent day closing.']);
+            if($order->status!=='confirmed'||($order->posting_status!==null&&($order->approval_status!=='Approved'||$order->posting_status!=='posted')))throw ValidationException::withMessages(['payment'=>'Only approved and posted online orders may start payment.']);
+            if(DB::table('sales_action_requests')->where('business_id',$b->id)->where('kind','cancel')->where('document_id',$order->id)->whereNull('deleted_at')->where('approval_status','Pending')->exists())throw ValidationException::withMessages(['payment'=>'Resolve the pending cancellation before paying.']);
+            if(!filter_var($order->customer_email,FILTER_VALIDATE_EMAIL))throw ValidationException::withMessages(['payment'=>'A valid email is required for online payment.']);
+            $amount=round((float)$order->total-(float)$order->paid-(float)$order->credited,2);
+            if($amount<1)throw ValidationException::withMessages(['payment'=>'No payable balance or below minimum gateway amount.']);
+            $tran='SAAS'.Str::upper(Str::random(22));
+            $transaction=GatewayPayment::create(['business_id'=>$b->id,'order_id'=>$order->id,'tran_id'=>$tran,'status'=>'initiated','amount'=>$amount]);
+            return [$order,$amount,$tran,$transaction];
+        });
         $callback = route('business.customer.gateway.callback', ['business' => $b->domain]);
         $response = Http::asForm()->timeout(18)->post($this->base($i).'/gwprocess/v4/api.php', [
             'store_id' => $i->settings['store_id'], 'store_passwd' => $i->settings['store_password'], 'total_amount' => number_format($amount, 2, '.', ''),
@@ -76,6 +82,7 @@ return $i;
         }
 
         return DB::transaction(function () use ($b, $tran, $valId, $data) {
+            Business::whereKey($b->id)->lockForUpdate()->firstOrFail();
             $gp = GatewayPayment::where('business_id', $b->id)->where('tran_id', $tran)->lockForUpdate()->firstOrFail();
             if ($gp->status === 'paid') {
                 return true;
@@ -83,7 +90,8 @@ return $i;
             if (! in_array($gp->status, ['initiated', 'init_failed'], true) || abs((float) $data['amount'] - (float) $gp->amount) > .01) {
                 return false;
             }
-            $order = Order::where('business_id', $b->id)->lockForUpdate()->findOrFail($gp->order_id);
+            $order = Order::where('business_id', $b->id)->where('channel','online')->whereNull('deleted_at')->lockForUpdate()->findOrFail($gp->order_id);
+            app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->identity($b,$order);
             if (round((float) $order->total - (float) $order->paid - (float) $order->credited, 2) < (float) $gp->amount - .01) {
                 return false;
             }

@@ -272,8 +272,9 @@
 
                                 <td>
                                     <div class="cfg-actions">
+                                @if(isset($pendingChanges[$record->id]))<span class="cfg-code">{{ t('Pending change','পরিবর্তন অপেক্ষমাণ') }} · {{ $pendingChanges[$record->id]->operation }} #{{ $pendingChanges[$record->id]->id }}</span>@endif
 
-                                        @if($permissions['update'])
+                                        @if($permissions['update'] && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))
                                             <button
                                                 type="button"
                                                 class="cfg-btn cfg-edit"
@@ -285,7 +286,7 @@
                                             </button>
                                         @endif
 
-                                        @if($permissions['delete'])
+                                        @if($permissions['delete'] && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))
 
                                             <form
                                                 method="POST"

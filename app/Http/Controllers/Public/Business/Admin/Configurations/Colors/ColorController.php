@@ -8,6 +8,7 @@ use App\Models\BusinessUser;
 use App\Models\Configurations\Color;
 use App\Services\Public\Business\Admin\Settings\NavigationManagement\BusinessNavigation;
 use Illuminate\Http\Request;
+use App\Services\Public\Business\Admin\Configurations\Approval\MasterDataApprovalService;
 use Illuminate\Support\Facades\Auth;
 
 class ColorController extends Controller
@@ -78,7 +79,7 @@ class ColorController extends Controller
         $fields = self::FIELDS;
         $columns = ['id' => ['label' => 'ID', 'label_bn' => 'আইডি', 'type' => 'integer'],
             'code' => ['label' => 'Code', 'label_bn' => 'কোড', 'type' => 'text']]
-            + $fields + ['is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'],
+            + $fields + ['is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'], 'approval_status' => ['label'=>'Approval','label_bn'=>'অনুমোদন','type'=>'select','options'=>['Pending'=>'Pending','Approved'=>'Approved','Rejected'=>'Rejected','Cancelled'=>'Cancelled'],'options_bn'=>['Pending'=>'অপেক্ষমাণ','Approved'=>'অনুমোদিত','Rejected'=>'প্রত্যাখ্যাত','Cancelled'=>'বাতিল']],
                 'created_at' => ['label' => 'Created', 'label_bn' => 'তৈরির তারিখ', 'type' => 'date'],
                 'updated_at' => ['label' => 'Updated', 'label_bn' => 'সংশোধনের তারিখ', 'type' => 'date']];
         $query = Color::query()->where('business_id', $tenant->id);
@@ -133,50 +134,29 @@ class ColorController extends Controller
             'perPage' => $perPage, 'permissions' => $permissions,
             'categories' => collect(),
             'routePrefix' => 'business.admin.configurations.'.self::SLUG,
+            'pendingChanges' => app(MasterDataApprovalService::class)->pendingChanges($tenant,self::SLUG,$records->pluck('id')->all()),
         ]);
     }
 
-    private function validated(Request $request, Business $tenant, ?Color $record = null): array
+    public function store(Request $request, string $business, MasterDataApprovalService $service)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'name_bn' => 'nullable|string|max:255',
-            'hex_code' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'description' => 'nullable|string|max:2000',
-            'is_active' => 'required|boolean',
-        ]);
-        $data['is_active'] = (bool) $data['is_active'];
-
-        return $data;
-    }
-
-    public function store(Request $request, string $business)
-    {
-        [$tenant, , , $permissions] = $this->context($request);
+        [$tenant, $user, , $permissions] = $this->context($request);
         abort_unless($permissions['create'], 403);
-        $data = $this->validated($request, $tenant);
-        Color::create($data + ['business_id' => $tenant->id,
-                'approval_status' => 'Approved', 'approved_at' => now()]);
-        return redirect()->route('business.admin.configurations.'.self::SLUG.'.index',
-            ['business' => $business])->with('success', t('Created successfully.', 'সফলভাবে তৈরি হয়েছে।'));
+        $result=$service->submit($tenant,$user,self::SLUG,'create',$request->all());
+        return redirect()->route('business.admin.configurations.'.self::SLUG.'.index',['business'=>$business])->with('success',$service->message($result));
     }
-
-    public function update(Request $request, string $business, int $record)
+    public function update(Request $request, string $business, int $record, MasterDataApprovalService $service)
     {
-        [$tenant, , , $permissions] = $this->context($request);
+        [$tenant, $user, , $permissions] = $this->context($request);
         abort_unless($permissions['update'], 403);
-        $row = Color::where('business_id', $tenant->id)->findOrFail($record);
-        $data = $this->validated($request, $tenant, $row);
-        $row->update($data);
-        return back()->with('success', t('Updated successfully.', 'সফলভাবে হালনাগাদ হয়েছে।'));
+        $result=$service->submit($tenant,$user,self::SLUG,'update',$request->all(),$record);
+        return back()->with('success',$service->message($result));
     }
-
-    public function destroy(Request $request, string $business, int $record)
+    public function destroy(Request $request, string $business, int $record, MasterDataApprovalService $service)
     {
-        [$tenant, , , $permissions] = $this->context($request);
+        [$tenant, $user, , $permissions] = $this->context($request);
         abort_unless($permissions['delete'], 403);
-        $row = Color::where('business_id', $tenant->id)->findOrFail($record);
-        $row->delete();
-        return back()->with('success', t('Deleted successfully.', 'সফলভাবে মুছে ফেলা হয়েছে।'));
+        $result=$service->submit($tenant,$user,self::SLUG,'delete',[],$record);
+        return back()->with('success',$service->message($result));
     }
 }

@@ -14,11 +14,18 @@ class ActivityLogController extends Controller
     public function index(Request $request, Access $access): View
     {
         $data = $access->check($request, 'settings', 'audit', 'activity-logs');
+        app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->assertBusinessWide($data['business'],$data['user']);
         $filters = $request->validate([
             'table' => ['nullable', 'string', 'max:100'], 'action' => ['nullable', 'in:created,updated,deleted'],
             'business_date' => ['nullable', 'date_format:Y-m-d'],
+            'branch_filter' => ['nullable','string','max:30'],
         ]);
         $query = AuditLog::query()->where('business_id', $data['business']->id);
+        $data['branchNames']=\Illuminate\Support\Facades\DB::table('branches')->where('business_id',$data['business']->id)->orderBy('name')->pluck('name','id')->all();
+        $filter=$filters['branch_filter']??'all';
+        if($filter==='unallocated')$query->whereNull('branch_id');
+        elseif($filter!=='all'){abort_unless(ctype_digit($filter)&&isset($data['branchNames'][(int)$filter]),403);$query->where('branch_id',(int)$filter);}
+        $data['branchFilter']=$filter;
         if (! empty($filters['table'])) $query->where('subject_table', $filters['table']);
         if (! empty($filters['action'])) $query->where('action', $filters['action']);
         if (! empty($filters['business_date'])) $query->whereDate('business_date', $filters['business_date']);
@@ -29,6 +36,7 @@ class ActivityLogController extends Controller
     public function record(Request $request, Access $access): JsonResponse
     {
         $data = $access->check($request, 'settings', 'audit', 'activity-logs');
+        app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->assertBusinessWide($data['business'],$data['user']);
         $valid = $request->validate([
             'table' => ['required','string','regex:/^[a-z0-9_]+$/','max:100'],
             'id' => ['required','string','max:100'],

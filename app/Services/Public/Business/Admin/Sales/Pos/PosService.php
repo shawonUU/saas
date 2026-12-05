@@ -4,8 +4,8 @@ namespace App\Services\Public\Business\Admin\Sales\Pos;
 use App\Models\Business;
 use App\Models\Configurations\Variant;
 use App\Models\Sales\Discount;
-use App\Models\Sales\Order;
-use App\Services\Public\Business\Admin\Sales\Orders\NewOrder\Sales;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
+use App\Services\Public\Business\Admin\Sales\Orders\Sales;
 use App\Services\Public\Business\Admin\Finance\Payments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,16 +15,18 @@ class PosService
     public function quote(Business $business,array $data):array
     {
         $subtotal=0;
+        $branch=null;
+        if(isset($data['warehouse_id'])){ $warehouse=\App\Models\Configurations\Warehouse::where('business_id',$business->id)->whereNull('deleted_at')->where('is_active',true)->where('approval_status','Approved')->findOrFail($data['warehouse_id']);$branch=(int)$warehouse->branch_id; }
         foreach($data['items'] as $item){
             $variant=Variant::with('product')->where('business_id',$business->id)->where('is_active',true)->findOrFail($item['variant_id']);
             if(!$variant->product?->is_active) $this->fail('items',t('Product is unavailable.','পণ্যটি পাওয়া যাচ্ছে না।'));
             $qty=round((float)$item['quantity'],3);
             if($qty<=0) $this->fail('items',t('Invalid quantity.','পরিমাণ সঠিক নয়।'));
             if($variant->product->track_stock){
-                $stock=DB::table('warehouse_stocks as s')->join('warehouses as w','w.id','=','s.warehouse_id')->where('s.business_id',$business->id)->where('w.business_id',$business->id)->where('w.code','MAIN')->where('s.variant_id',$variant->id)->value('s.quantity')??0;
+                $stock=DB::table('warehouse_stocks as s')->join('warehouses as w','w.id','=','s.warehouse_id')->where('s.business_id',$business->id)->where('w.business_id',$business->id)->when(!empty($data['warehouse_id']),fn($q)=>$q->where('w.id',(int)$data['warehouse_id']),fn($q)=>$q->where('w.code','MAIN'))->where('w.is_active',true)->whereNull('w.deleted_at')->where('s.variant_id',$variant->id)->value('s.quantity')??0;
                 if($qty>min((float)$stock,(float)$variant->stock)) $this->fail('items',t('Insufficient stock: ','পর্যাপ্ত স্টক নেই: ').$variant->sku);
             }
-            $subtotal+=round($qty*(float)$variant->price,2);
+            $subtotal+=round($qty*app(\App\Services\Public\Business\Admin\Configurations\Products\BranchCatalogPricing::class)->price($business,$variant,$branch),2);
         }
         $subtotal=round($subtotal,2);
         if($subtotal<=0) $this->fail('items',t('Select a priced item.','মূল্যযুক্ত পণ্য নির্বাচন করুন।'));
@@ -37,7 +39,7 @@ class PosService
         }
         $discount=max(0,min(round($discount,2),$subtotal));$base=round($subtotal-$discount,2);$rate=0;$inclusive=false;
         if(!empty($data['tax_id'])){
-            $tax=DB::table('config_taxes')->where('business_id',$business->id)->where('is_active',true)->where('id',$data['tax_id'])->first();
+            $tax=DB::table('config_taxes')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id',$business->id)->where('is_active',true)->where('id',$data['tax_id'])->first();
             if(!$tax) $this->fail('tax_id',t('Invalid tax.','কর সঠিক নয়।'));
             $rate=(float)$tax->rate;$inclusive=$tax->calculation_type==='inclusive';
         }
@@ -51,9 +53,9 @@ class PosService
         return DB::transaction(function()use($business,$data,$sales,$payments){
             Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
             $existing=Order::where('business_id',$business->id)->where('request_key',$data['request_key'])->first();
-            if($existing){if($existing->channel!=='pos') $this->fail('request_key',t('Invalid sale reference.','বিক্রয় রেফারেন্স সঠিক নয়।'));return $existing;}
+            if($existing){if($existing->channel!=='pos'||$existing->approval_input!==null) $this->fail('request_key',t('Invalid sale reference.','বিক্রয় রেফারেন্স সঠিক নয়।'));return $existing;}
             if(!empty($data['customer_id'])){
-                $customer=DB::table('business_customers')->where('business_id',$business->id)->where('is_active',true)->where('id',$data['customer_id'])->first();
+                $customer=DB::table('business_customers')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id',$business->id)->where('is_active',true)->where('id',$data['customer_id'])->first();
                 if(!$customer) $this->fail('customer_id',t('Customer is unavailable.','কাস্টমার পাওয়া যাচ্ছে না।'));
                 $data['customer_name']=$customer->name;$data['customer_phone']=$customer->phone;
             }

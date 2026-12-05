@@ -27,9 +27,15 @@ class DeferredApprovalExecutor
         if (!$deferred || $deferred->approval_status !== 'Pending' || $deferred->executed_at) {
             throw ValidationException::withMessages(['decision'=>t('The queued action has already been processed.', 'আবেদনটি আগেই প্রক্রিয়াকৃত।')]);
         }
+        if (in_array($deferred->route_name, \App\Services\Public\Business\Admin\Approval\Core\ApprovalActionRegistry::routes(),true)) {
+            throw ValidationException::withMessages(['decision'=>'This legacy document request cannot be replayed after the upgrade. Cancel and resubmit the document.']);
+        }
+        if(app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->multiple($business))throw ValidationException::withMessages(['decision'=>'Legacy approval cannot safely replay in a multi-branch business. Reject or cancel this request; no source operation was executed.']);
+        if((int)$deferred->requested_by!==(int)$queue->requested_by||$queue->subject_table!=='approval_deferred_actions'||(string)$deferred->id!==(string)$queue->subject_id)throw ValidationException::withMessages(['decision'=>'Legacy request identity mismatch.']);
         $original=BusinessUser::with('role')->where('business_id',$business->id)
             ->where('is_active',true)->where('approval_status','Approved')->find($deferred->requested_by);
         if (!$original) throw ValidationException::withMessages(['decision'=>t('Original requester is no longer active.', 'মূল আবেদনকারী এখন সক্রিয় নন।')]);
+        app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->assertBusinessWide($business,$original);
         $params=json_decode($deferred->route_parameters, true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($params) || ($params['business']??null) !== $business->domain) {
             throw ValidationException::withMessages(['decision'=>t('Original business scope does not match.', 'আবেদনের বিজনেস স্কোপ মিলছে না।')]);
@@ -38,7 +44,7 @@ class DeferredApprovalExecutor
         if (!$route || !str_starts_with($deferred->route_name,'business.admin.') || str_starts_with($deferred->route_name,'business.admin.approval.')) {
             throw ValidationException::withMessages(['decision'=>t('The original route is no longer available.', 'মূল রুটটি আর পাওয়া যাচ্ছে না।')]);
         }
-        if (str_contains($deferred->route_name, '.logistics.courier.')) {
+        if (str_contains($deferred->route_name, '.logistics.courier.') || str_contains($deferred->route_name, '.online-orders.fulfillment.courier.')) {
             throw ValidationException::withMessages(['decision'=>t('Courier API booking requires a dedicated idempotent approval adapter. No external booking was sent.', 'কুরিয়ার API বুকিংয়ের জন্য আলাদা idempotent approval adapter লাগবে। কোনো বাইরের বুকিং পাঠানো হয়নি।')]);
         }
         $method=strtoupper($deferred->http_method);
@@ -81,7 +87,7 @@ class DeferredApprovalExecutor
             if (!$scope) throw new \RuntimeException('Deferred route no longer maps to a business menu.');
             $action=app(ApprovalScopeResolver::class)->action($deferred->route_name,$method);
             app(Access::class)->check($req,$scope['module'],$scope['menu'],$scope['child'],$action??'update');
-            DB::statement('SET @saas_approval_target_table=NULL, @saas_approval_required=0, @saas_approval_workflow_id=NULL, @saas_actor_id=?',[$original->id]);
+            DB::statement('SET @saas_approval_target_table=NULL, @saas_approval_required=0, @saas_approval_workflow_id=NULL, @saas_actor_id=?, @saas_actor_type=?, @saas_actor_name=?, @saas_actor_guard=?',[$original->id,get_class($original),$original->name,'business_admin']);
             app(Router::class)->substituteBindings($route);
             app(Router::class)->substituteImplicitBindings($route);
             $response=$route->run();
@@ -102,7 +108,7 @@ class DeferredApprovalExecutor
             app()->instance('request',$oldRequest);
             Auth::guard('business_admin')->setUser($oldUser);
             Auth::shouldUse($oldDefault);
-            DB::statement('SET @saas_actor_id=?',[$oldUser?->id]);
+            DB::statement('SET @saas_approval_target_table=NULL, @saas_approval_required=NULL, @saas_approval_workflow_id=NULL, @saas_actor_id=?, @saas_actor_type=?, @saas_actor_name=?, @saas_actor_guard=?',[$oldUser?->id,$oldUser?get_class($oldUser):null,$oldUser?->name,$oldUser?'business_admin':null]);
             foreach ($temp as $path) @unlink($path);
         }
     }

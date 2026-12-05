@@ -1,6 +1,6 @@
 
 @php
-$variant = $product->variants->first(fn($v) => !$product->track_stock || (float)$v->stock > 0);
+$variant = $product->variants->first(fn($v) => !$product->track_stock || (float)($v->sellable_stock ?? $v->stock) > 0);
 $price = (float)($variant?->price ?? $product->price);
 $previous = (float)($product->compare_at_price ?? 0);
 $discount = ($previous > $price && $price > 0) ? round((($previous-$price)/$previous)*100) : 0;
@@ -531,7 +531,7 @@ $detailUrl = route('business.customer.product', ['product'=>$product->id]);
                         data-id="{{ $variant->id }}"
                         data-product="{{ $product->id }}"
                         data-name="{{ $product->name }}"
-                        data-stock="{{ $product->track_stock ? $variant->stock : 99999 }}"
+                        data-stock="{{ $product->track_stock ? ($variant->sellable_stock ?? $variant->stock) : 99999 }}"
                         data-price="{{ $price }}"
                         data-before="{{ $discount ? $previous : $price }}"
                         data-image="{{ $photo }}">

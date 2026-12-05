@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Public\Business\Admin\Restaurant\Dining\Reservations;
 
 use App\Http\Controllers\Controller;
+use App\Services\Public\Business\Admin\Configurations\Branch\RestaurantBranch;
 use App\Models\Configurations\DiningTable;
 use App\Models\Public\Business\Admin\Restaurant\Dining\Reservations\Reservation;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
 use App\Services\Public\Business\Admin\Restaurant\Dining\Reservations\ReservationService;
 use Illuminate\Contracts\View\View;
@@ -19,21 +20,23 @@ class ReservationController extends Controller
     {
         $context = $access->check($request, 'restaurant', 'dining', 'reservations');
         $tenant = $context['business'];
+        $locations=app(RestaurantBranch::class);$branchId=$locations->id($tenant,$context['user']);
+        $context['posAvailable']=$locations->posAvailable($tenant,$context['user']);
         $filters = $request->validate(['date' => 'nullable|date_format:Y-m-d', 'search' => 'nullable|string|max:100',
             'status' => ['nullable', Rule::in(['confirmed', 'seated', 'completed', 'cancelled', 'no_show'])]]);
         $context['permissions'] = $access->permissions($context, 'restaurant', 'dining', 'reservations');
         $context['filters'] = $filters;
-        $context['records'] = \App\Services\Public\Business\Admin\Shared\ListPage::page(Reservation::where('business_id', $tenant->id)->with(['table.diningArea', 'order'])
+        $context['records'] = \App\Services\Public\Business\Admin\Shared\ListPage::page(Reservation::where('business_id', $tenant->id)->where('branch_id',$branchId)->whereNull('deleted_at')->with(['table.diningArea', 'order'])
             ->when($filters['search'] ?? null, fn ($query, $search) => $query->where(fn ($query) => $query
                 ->where('customer_name', 'like', '%'.trim($search).'%')->orWhere('customer_phone', 'like', '%'.trim($search).'%')))
             ->when($filters['date'] ?? null, fn ($query, $date) => $query->whereDate('starts_at', $date))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->orderByDesc('starts_at'), $request, ['id'=>'number','customer_name'=>'text','customer_phone'=>'text','dining_table_id'=>'number','guest_count'=>'number','status'=>'text','starts_at'=>'date'], 'Reservations');
-        $context['tables'] = DiningTable::where('business_id', $tenant->id)->where('is_active', true)
+        $context['tables'] = DiningTable::where('business_id', $tenant->id)->where('branch_id',$branchId)->where('is_active', true)
             ->where('approval_status', 'Approved')->whereHas('diningArea', fn ($query) => $query
-            ->where('business_id', $tenant->id)->where('is_active', true)->where('approval_status', 'Approved'))
+            ->where('business_id', $tenant->id)->where('branch_id',$branchId)->where('is_active', true)->where('approval_status', 'Approved'))
             ->with('diningArea')->orderBy('name')->get();
-        $context['openOrders'] = Order::where('business_id', $tenant->id)->where('channel', 'restaurant')
+        $context['openOrders'] = $locations->workspaceOrders(Order::query(),$tenant,$context['user'])
             ->whereIn('status', ['draft', 'confirmed'])->whereNull('restaurant_closed_at')
             ->whereNotNull('dining_table_id')->orderByDesc('id')->get();
 

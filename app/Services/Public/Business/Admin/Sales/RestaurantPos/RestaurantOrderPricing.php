@@ -6,16 +6,16 @@ use App\Models\Business;
 use App\Models\Configurations\KitchenStation;
 use App\Models\Configurations\Variant;
 use App\Models\Public\Business\Admin\Configurations\Modifiers\Modifier;
-use App\Models\Sales\Order;
-use App\Models\Sales\OrderItem;
-use App\Services\Public\Business\Admin\Sales\Orders\NewOrder\Sales;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\OrderItem;
+use App\Services\Public\Business\Admin\Sales\Orders\Sales;
 use Illuminate\Validation\ValidationException;
 
 class RestaurantOrderPricing
 {
-    public function quote(Business $business, array $data, ?Order $order = null): array
+    public function quote(Business $business, array $data, ?Order $order = null, ?int $branch = null): array
     {
-        $lines = $this->lines($business, $data['items'], $order);
+        $lines = $this->lines($business, $data['items'], $order,false,$branch);
         $totals = app(Sales::class)->totals($business, $data, array_sum(array_column($lines, 'amount')), 'restaurant');
 
         return array_merge($totals, ['items' => array_map(fn (array $line): array => [
@@ -44,8 +44,9 @@ class RestaurantOrderPricing
     }
 
     /** Sent lines use immutable server snapshots; only unsent rows use today's catalog prices. */
-    public function lines(Business $business, array $rows, ?Order $order = null, bool $lock = false): array
+    public function lines(Business $business, array $rows, ?Order $order = null, bool $lock = false, ?int $branch = null): array
     {
+        $branch=$order?->branch_id?(int)$order->branch_id:$branch;
         $existing = $order ? $order->items()->where('business_id', $business->id)->get()->keyBy('id') : collect();
         $variantIds = array_unique(array_column($rows, 'variant_id'));
         $query = Variant::with('product')->where('business_id', $business->id)->whereIn('id', $variantIds)
@@ -111,7 +112,7 @@ class RestaurantOrderPricing
                     }
                     $snapshot[] = ['id' => (int) $modifier->id, 'name' => $modifier->name, 'name_bn' => $modifier->name_bn, 'price' => (float) $modifier->price];
                 }
-                $basePrice = round((float) $variant->price, 2);
+                $basePrice = app(\App\Services\Public\Business\Admin\Configurations\Products\BranchCatalogPricing::class)->price($business,$variant,$branch);
                 $price = round($basePrice + array_sum(array_column($snapshot, 'price')), 2);
                 $stationId = $product->kitchen_station_id;
                 if ($stationId && ! in_array((int) $stationId, array_map('intval', $stations), true)) {

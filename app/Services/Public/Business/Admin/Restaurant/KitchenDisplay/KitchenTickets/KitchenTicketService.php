@@ -3,8 +3,9 @@
 namespace App\Services\Public\Business\Admin\Restaurant\KitchenDisplay\KitchenTickets;
 
 use App\Models\Business;
+use App\Services\Public\Business\Admin\Configurations\Branch\RestaurantBranch;
 use App\Models\Configurations\KitchenStation;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantPosService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,7 @@ class KitchenTicketService
         if ($stationId) {
             KitchenStation::where('business_id', $business->id)->where('is_active', true)->where('approval_status', 'Approved')->findOrFail($stationId);
         }
-        $orders = Order::where('business_id', $business->id)->where('channel', 'restaurant')->whereIn('status', ['draft', 'confirmed'])
+        $locations=app(RestaurantBranch::class);$orders=$locations->workspaceOrders(Order::query(),$business)->whereIn('status', ['draft', 'confirmed'])
             ->whereHas('items', fn ($query) => $query->where('business_id', $business->id)->whereIn('kitchen_status', ['queued', 'preparing', 'ready'])
                 ->when($stationId, fn ($q) => $q->where('kitchen_station_id', $stationId)))
             ->oldest('id')->limit(200)->get();
@@ -34,10 +35,11 @@ class KitchenTicketService
     {
         return DB::transaction(function () use ($business, $orderId, $itemId, $version, $status): Order {
             Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
+            app(RestaurantBranch::class)->assertKitchenPolicy($business);
             $pos = app(RestaurantPosService::class);
             $order = $pos->find($business, $orderId, true);
             $pos->checkVersion($order, $version);
-            if (! in_array($order->status, ['draft', 'confirmed'], true)) {
+            if (! in_array($order->status, ['draft', 'confirmed'], true) || ($order->status==='draft' && $order->posting_status!==null)) {
                 throw ValidationException::withMessages(['order' => t('This order is no longer active.', 'অর্ডারটি আর চালু নেই।')]);
             }
             $item = $order->items()->where('business_id', $business->id)->lockForUpdate()->findOrFail($itemId);

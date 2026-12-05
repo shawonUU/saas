@@ -29,15 +29,15 @@ use App\Models\Module;
 use App\Models\Public\Business\Admin\Configurations\Modifiers\Modifier;
 use App\Models\Public\Business\Admin\Restaurant\Dining\Reservations\Reservation;
 use App\Models\Sales\Discount;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Models\User;
 use App\Services\BusinessSubscriptionService;
 use App\Services\Public\Business\Admin\Finance\Payments;
 use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
 use App\Services\Public\Business\Admin\Restaurant\KitchenDisplay\KitchenTickets\KitchenTicketService;
-use App\Services\Public\Business\Admin\Sales\Orders\NewOrder\Sales;
+use App\Services\Public\Business\Admin\Sales\Orders\Sales;
 use App\Services\Public\Business\Admin\Sales\RestaurantPos\RestaurantPosService;
-use App\Services\Public\Business\Admin\Sales\Returns\NewReturn\Returns;
+use App\Services\Public\Business\Admin\Sales\Returns\Returns;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -422,7 +422,9 @@ class RestaurantLifecycleTest extends TestCase
         $otherTable = $this->table($otherBusiness);
         DiningTable::create(['business_id' => $business->id, 'dining_area_id' => $area->id, 'name' => 'Inactive', 'capacity' => 2, 'is_active' => false]);
         DiningTable::create(['business_id' => $business->id, 'dining_area_id' => $area->id, 'name' => 'Unapproved', 'capacity' => 2, 'approval_status' => 'Pending']);
-        DiningTable::create(['business_id' => $business->id, 'dining_area_id' => $otherTable->dining_area_id, 'name' => 'Wrong area', 'capacity' => 2]);
+        // Simulate an old corrupt row; normal model creation now rejects foreign parents.
+        $wrong=DiningTable::create(['business_id'=>$business->id,'dining_area_id'=>$area->id,'name'=>'Wrong area','capacity'=>2]);
+        DB::table('config_dining_tables')->where('id',$wrong->id)->update(['dining_area_id'=>$otherTable->dining_area_id]);
         foreach ([['is_active' => false], ['approval_status' => 'Pending']] as $attributes) {
             $unavailableArea = DiningArea::create(array_merge(['business_id' => $business->id, 'name' => 'Unavailable area'], $attributes));
             DiningTable::create(['business_id' => $business->id, 'dining_area_id' => $unavailableArea->id, 'name' => 'Hidden table', 'capacity' => 2]);
@@ -440,10 +442,12 @@ class RestaurantLifecycleTest extends TestCase
             ['is_active' => false], ['approval_status' => 'Pending'], ['deleted_at' => now()], ['status' => 'cancelled'],
             ['business_id' => $otherBusiness->id],
         ] as $attributes) {
-            Reservation::create(array_merge([
+            $foreign=isset($attributes['business_id']);$values=$attributes;unset($values['business_id']);
+            $fixture=Reservation::create(array_merge([
                 'business_id' => $business->id, 'dining_table_id' => $available->id, 'customer_name' => 'Not currently reserved',
                 'starts_at' => now()->subMinutes(10), 'ends_at' => now()->addMinutes(50), 'approval_status' => 'Approved', 'is_active' => true, 'request_key' => (string) Str::uuid(),
-            ], $attributes));
+            ], $values));
+            if($foreign)DB::table('restaurant_reservations')->where('id',$fixture->id)->update(['business_id'=>$otherBusiness->id]);
         }
         Order::create(['business_id' => $otherBusiness->id, 'order_no' => 'OTHER-TABLE-ORDER', 'channel' => 'restaurant', 'status' => 'draft', 'service_type' => 'dine_in', 'dining_table_id' => $available->id, 'subtotal' => 10, 'total' => 10]);
 

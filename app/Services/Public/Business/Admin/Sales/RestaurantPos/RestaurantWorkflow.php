@@ -3,7 +3,7 @@
 namespace App\Services\Public\Business\Admin\Sales\RestaurantPos;
 
 use App\Models\Business;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\Public\Business\Admin\Sales\Settings\PosSettings\PosSettingsService;
 
 class RestaurantWorkflow
@@ -11,15 +11,15 @@ class RestaurantWorkflow
     public function __construct(private PosSettingsService $posSettings) {}
 
     /** @return array{kitchen_mode: string, auto_send_to_kitchen: bool, default_service: string} */
-    public function settings(Business $business): array
+    public function settings(Business $business,?int $branchId=null): array
     {
-        return $this->posSettings->forBusiness($business);
+        return $branchId===null?$this->posSettings->forBusiness($business):$this->posSettings->forBranch($business,$branchId);
     }
 
     /** @return array{version: int, kitchen_mode: string, auto_send_to_kitchen: bool, table_release: string} */
-    public function snapshot(Business $business): array
+    public function snapshot(Business $business,?int $branchId=null): array
     {
-        $settings = $this->settings($business);
+        $settings = $this->settings($business,$branchId);
 
         return [
             'version' => 2,

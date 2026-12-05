@@ -23,7 +23,8 @@ class IngredientConsumptionController extends Controller
             throw ValidationException::withMessages(['to' => t('The end date must be on or after the start date.', 'শেষ তারিখ শুরুর তারিখের সমান বা পরে হতে হবে।')]);
         }
 
-        $query = StockMovement::where('business_id', $tenant->id)->where('kind', 'ingredient-consumption')
+        $warehouseIds=app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->warehouseIds($tenant,$context['user'],true);
+        $query = StockMovement::where('business_id', $tenant->id)->whereIn('warehouse_id',$warehouseIds)->where('kind', 'ingredient-consumption')
             ->where('quantity', '<', 0)->whereBetween('created_at', [Carbon::parse($from)->startOfDay(), Carbon::parse($to)->endOfDay()])
             ->where(function ($query) use ($tenant): void {
                 $query->where('source_type', 'restaurant_production')->orWhere(function ($query) use ($tenant): void {

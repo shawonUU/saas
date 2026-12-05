@@ -410,6 +410,9 @@
 
 <?php echo $__env->make('public.business.admin.settings.business.profile.partials.header', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 <?php echo $__env->make('public.business.admin.settings.business.business-date.partials.alert', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php if(request()->attributes->get('multiple_branches')): ?>
+<div style="padding:9px 16px;border-bottom:1px solid var(--border);font-size:12px;background:var(--bg);color:var(--text)"><strong><?php echo e(t('Current branch','বর্তমান শাখা')); ?>: <?php echo e(navName(request()->attributes->get('current_branch'))); ?></strong> · <?php echo e(t('Migrated operations use the selected branch. Unmigrated and central operations remain in the primary business-wide workspace.','মাইগ্রেট করা কাজ নির্বাচিত শাখায় হবে। বাকি ও কেন্দ্রীয় কাজ প্রধান বিজনেস-ব্যাপী ওয়ার্কস্পেসে পাওয়া যাবে।')); ?></div>
+<?php endif; ?>
 
 <?php if(session('success')): ?>
     <div class="container">

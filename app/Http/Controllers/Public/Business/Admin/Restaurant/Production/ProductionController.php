@@ -28,16 +28,18 @@ class ProductionController extends Controller
             throw ValidationException::withMessages(['to' => t('The end date must be on or after the start date.', 'শেষ তারিখ শুরুর তারিখের সমান বা পরে হতে হবে।')]);
         }
         $context['permissions'] = $access->permissions($context, 'restaurant', 'production');
-        $context['records'] = \App\Services\Public\Business\Admin\Shared\ListPage::page(Production::where('business_id', $tenant->id)->with(['food.product', 'food.size', 'warehouse'])
-            ->when($context['from'], fn ($query, $from) => $query->where('posted_at', '>=', Carbon::parse($from)->startOfDay()))
-            ->when($context['to'], fn ($query, $to) => $query->where('posted_at', '<=', Carbon::parse($to)->endOfDay()))
-            ->orderByDesc('posted_at'), $request, ['id'=>'number','food_variant_id'=>'number','warehouse_id'=>'number','quantity'=>'number','total_cost'=>'number','posted_at'=>'date','notes'=>'text'], 'Production History');
+        $locations=app(\App\Services\Public\Business\Admin\Configurations\Branch\DocumentLocation::class);
+        $warehouseIds=app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->warehouseIds($tenant,$context['user'],true);
+        $context['records'] = \App\Services\Public\Business\Admin\Shared\ListPage::page(Production::where('business_id', $tenant->id)->whereNull('deleted_at')->whereIn('warehouse_id',$warehouseIds)->with(['food.product', 'food.size', 'warehouse'])
+            ->when($context['from'], fn ($query, $from) => $query->where('created_at', '>=', Carbon::parse($from)->startOfDay()))
+            ->when($context['to'], fn ($query, $to) => $query->where('created_at', '<=', Carbon::parse($to)->endOfDay()))
+            ->orderByDesc('created_at'), $request, ['id'=>'number','food_variant_id'=>'number','warehouse_id'=>'number','quantity'=>'number','total_cost'=>'number','created_at'=>'date','approval_status'=>'text','posting_status'=>'text','notes'=>'text'], 'Production History');
         $context['foodVariants'] = Variant::where('business_id', $tenant->id)->where('is_active', true)
             ->whereHas('product', fn ($query) => $query->where('business_id', $tenant->id)->where('is_active', true)
                 ->where('is_ingredient', false)->where('track_stock', true))
             ->whereIn('id', RecipeItem::where('business_id', $tenant->id)->where('is_active', true)->where('approval_status', 'Approved')->select('food_variant_id'))
             ->with(['product', 'size'])->orderBy('sku')->get();
-        $context['warehouses'] = Warehouse::where('business_id', $tenant->id)->where('is_active', true)->orderBy('name')->get();
+        $context['warehouses']=$locations->choices($tenant,$context['user'])->get();
 
         return view('public.business.admin.restaurant.production.index', $context);
     }
@@ -50,9 +52,9 @@ class ProductionController extends Controller
             'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:999999',
             'request_key' => 'required|uuid', 'notes' => 'nullable|string|max:2000',
         ]);
-        $service->post($context['business'], $data);
+        $document=$service->post($context['business'],$data,$context['user']);
 
         return redirect()->route('business.admin.restaurant.production.index', ['business' => $business])
-            ->with('success', t('Production posted and stock updated.', 'উৎপাদন পোস্ট হয়েছে এবং মজুত হালনাগাদ হয়েছে।'));
+            ->with('success',$document->posting_status==='posted'?t('Production posted and stock updated.','উৎপাদন পোস্ট হয়েছে এবং মজুত হালনাগাদ হয়েছে।'):t('Production saved; awaiting approval.','উৎপাদন সংরক্ষিত; অনুমোদনের অপেক্ষায়।'));
     }
 }

@@ -9,13 +9,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Services\Public\Business\Admin\Finance\FinanceReportScope;
 
 class FoodCostReportController extends Controller
 {
-    public function index(Request $request, string $business, Access $access): View
+    public function index(Request $request, string $business, Access $access, FinanceReportScope $scope): View
     {
         $context = $access->check($request, 'restaurant', 'reports', 'food-cost-report');
         $tenant = $context['business'];
+        $context['financeScope']=$scope->resolve($request,$tenant,$context['user']);
         $filters = $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
         $from = $filters['from'] ?? now()->startOfMonth()->toDateString();
         $to = $filters['to'] ?? today()->toDateString();
@@ -34,7 +36,7 @@ class FoodCostReportController extends Controller
             ->select('source_id', 'variant_id')->groupBy('source_id', 'variant_id');
         $cost = 'CASE WHEN cooked_items.id IS NOT NULL THEN order_items.cost * order_items.quantity '
             .'WHEN original_stock_sales.source_id IS NOT NULL THEN order_items.cost * '.$netQuantity.' ELSE 0 END';
-        $rows = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
+        $rows = $scope->apply(DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id'),$context['financeScope'],'orders.branch_id')
             ->leftJoinSub($cookedItems, 'cooked_items', 'cooked_items.id', '=', 'order_items.id')
             ->leftJoinSub($stockSales, 'original_stock_sales', function ($join): void {
                 $join->on('original_stock_sales.source_id', '=', 'order_items.order_id')
@@ -45,7 +47,7 @@ class FoodCostReportController extends Controller
             })->leftJoin('products', function ($join) use ($tenant): void {
                 $join->on('products.id', '=', 'variants.product_id')->where('products.business_id', $tenant->id);
             })->where('orders.business_id', $tenant->id)->where('order_items.business_id', $tenant->id)
-            ->where('orders.channel', 'restaurant')->whereIn('orders.status', ['confirmed', 'returned'])
+            ->where('orders.channel', 'restaurant')->whereIn('orders.status', ['confirmed', 'returned'])->whereNull('orders.deleted_at')->where(fn($q)=>$q->whereNull('orders.posting_status')->orWhere(fn($p)=>$p->where('orders.posting_status','posted')->where('orders.approval_status','Approved')))
             ->where(fn ($query) => $query->whereNull('order_items.kitchen_status')->orWhere('order_items.kitchen_status', '!=', 'void'))
             ->whereBetween(DB::raw('COALESCE(orders.posted_at, orders.created_at)'), [Carbon::parse($from)->startOfDay(), Carbon::parse($to)->endOfDay()])
             ->select('order_items.variant_id', 'products.name_bn')

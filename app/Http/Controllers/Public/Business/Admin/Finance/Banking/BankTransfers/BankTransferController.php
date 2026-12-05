@@ -3,12 +3,16 @@ namespace App\Http\Controllers\Public\Business\Admin\Finance\Banking\BankTransfe
 use App\Http\Controllers\Controller;
 use App\Models\Accounts\CashTransfer;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
-use App\Services\Public\Business\Admin\Finance\Ledger\JournalEntries\Accounting;
 use App\Services\Public\Business\Admin\Shared\Lists;
+use App\Services\Public\Business\Admin\Finance\Banking\BankTransfers\BankTransferService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use App\Services\Public\Business\Admin\Finance\FinanceReportScope;
+use App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess;
 class BankTransferController extends Controller {
- public function index(Request $r,Access $a){$v=$a->check($r,'finance','banking','bank-transfers');$v['records']=Lists::page(CashTransfer::where('business_id',$v['business']->id),$r,['id'=>'number','direction'=>'text','amount'=>'number','reference_no'=>'text','created_at'=>'date']);return view('public.business.admin.retail.bank_transfers.index',$v);}
- public function store(Request $r,Access $a){$v=$a->check($r,'finance','banking','bank-transfers','create');$b=$v['business'];$d=$r->validate(['direction'=>'required|in:cash_to_bank,bank_to_cash','amount'=>'required|numeric|gt:0|max:99999999','reference_no'=>'required|string|max:100']);DB::transaction(function()use($b,$d){$amount=round((float)$d['amount'],2);if($amount<=0)throw ValidationException::withMessages(['amount'=>'Amount too small.']);$record=CashTransfer::create([...$d,'business_id'=>$b->id]);$entries=$d['direction']==='cash_to_bank'?['1000'=>[0,$amount],'1100'=>[$amount,0]]:['1000'=>[$amount,0],'1100'=>[0,$amount]];app(Accounting::class)->post($b,'cash_transfer',$record->id,'Cash/bank transfer: '.$d['reference_no'],$entries);});return back()->with('success',t('Transfer posted.','হিসাব পোস্ট হয়েছে।'));}
+ public function index(Request $r,Access $a,FinanceReportScope $scope){$v=$a->check($r,'finance','banking','bank-transfers');app(BranchAccess::class)->assertBusinessWide($v['business'],$v['user']);$v['financeScope']=$scope->resolve($r,$v['business'],$v['user']);$v['records']=Lists::page($scope->apply(CashTransfer::whereNull('deleted_at')->where('business_id',$v['business']->id),$v['financeScope']),$r,['id'=>'number','branch_id'=>'number','approval_status'=>'text','posting_status'=>'text','direction'=>'text','amount'=>'number','reference_no'=>'text','created_at'=>'date']);return view('public.business.admin.retail.bank_transfers.index',$v);}
+ public function store(Request $r,Access $a,BankTransferService $service){
+    $v=$a->check($r,'finance','banking','bank-transfers','create');
+    $document=$service->submit($v['business'],$v['user'],$r->all());
+    return redirect()->route('business.admin.finance.banking.bank-transfers.index',['branch_filter'=>$document->branch_id===null?(app(BranchAccess::class)->global($v['business'],$v['user'])?'unallocated':'all'):(string)$document->branch_id])->with('success',$document->posting_status==='posted'?t('Document posted.','ডকুমেন্ট পোস্ট হয়েছে।'):t('Document saved for approval. No financial posting yet.','অনুমোদনের জন্য ডকুমেন্ট সংরক্ষিত। এখনো আর্থিক পোস্টিং হয়নি।'));
+ }
 }

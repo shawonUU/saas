@@ -1,1 +1,2 @@
-<form method="POST" action="{{ route('business.admin.ecommerce.online-marketing.campaigns.toggle',['record'=>$record->id]) }}">@csrf<button class="ret-btn alt">{{ $record->is_active?t('Disable','বন্ধ'):t('Enable','চালু') }}</button></form>
+@if(isset($pendingChanges[$record->id]))<span class="ret-help">{{ t('Pending change','পরিবর্তন অপেক্ষমাণ') }} #{{ $pendingChanges[$record->id]->id }}</span>@endif
+@if(($permissions['update'] ?? false) && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))<form method="POST" action="{{ route('business.admin.ecommerce.online-marketing.campaigns.toggle',['record'=>$record->id]) }}">@csrf<button class="ret-btn alt">{{ $record->is_active?t('Disable','বন্ধ'):t('Enable','চালু') }}</button></form>@endif

@@ -166,20 +166,20 @@ class ModuleMenuSeeder extends Seeder
         ];
         $profiles=[
             'retail'=>[
-                'sales'=>['orders'=>'*','retail-pos'=>'*','quotations'=>'*','invoices'=>'*','returns'=>'*','discounts'=>'*','reports'=>'*', 'settings'=>'*'],
+                'sales'=>['orders'=>[],'retail-pos'=>'*','quotations'=>[],'invoices'=>[],'returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
                 'inventory'=>['stock'=>'*','movements'=>['stock-transfer','stock-adjustment','stock-count']],
-                'purchase'=>['purchase-orders'=>'*','receiving'=>'*','purchase-returns'=>'*'],
+                'purchase'=>['purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
                 'finance'=>['chart-of-accounts'=>'*','ledger'=>'*','receivables'=>'*','payables'=>'*','banking'=>'*','expenses'=>'*','financial-reports'=>'*'],
                 'ecommerce'=>['storefront'=>'*','catalog'=>'*','online-orders'=>'*','checkout'=>'*','online-marketing'=>'*'],
                 'hr'=>['employees'=>'*','attendance'=>'*','payroll'=>'*']
             ],
             'restaurant'=>[
                 'configurations'=>['ingredients'=>[],'recipes'=>[],'modifiers'=>[],'dining-areas'=>[],'tables'=>[],'kitchen-stations'=>[]],
-                'sales'=>['orders'=>'*','restaurant-pos'=>'*','invoices'=>'*','returns'=>'*','discounts'=>'*','reports'=>'*', 'settings'=>'*'],
+                'sales'=>['orders'=>[],'restaurant-pos'=>'*','invoices'=>[],'returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'restaurant'=>['dining'=>'*','kitchen-display'=>'*','production'=>[],'reports'=>'*'],
                 'inventory'=>['stock'=>'*','movements'=>'*'],
-                'purchase'=>['requisitions'=>'*','purchase-orders'=>'*','receiving'=>'*','purchase-returns'=>'*'],
+                'purchase'=>['requisitions'=>[],'purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
                 'finance'=>['chart-of-accounts'=>'*','ledger'=>'*','receivables'=>'*','payables'=>'*','banking'=>'*','expenses'=>'*','financial-reports'=>'*'],
                 'ecommerce'=>['storefront'=>'*','catalog'=>'*','online-orders'=>'*','checkout'=>'*','online-marketing'=>'*'],
                 'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
@@ -207,6 +207,36 @@ class ModuleMenuSeeder extends Seeder
                             'name'=>$childName,'name_bn'=>$childBn,'route'=>$route,'sort_order'=>$childOrder,'approval_status'=>'Approved'
                         ]);
                     }
+                }
+            }
+
+            // Retire only legacy CRUD children; retain their IDs and historical references.
+            $legacy=[
+                    'sales'=>[
+                        'orders'=>['order-list','new-order','order-details'],
+                        'quotations'=>['quotation-list','new-quotation'],
+                        'invoices'=>['invoice-list','new-invoice'],
+                        'returns'=>['return-list','new-return'],
+                    ],
+                    'purchase'=>[
+                        'requisitions'=>['requisition-list','new-requisition'],
+                        'purchase-orders'=>['po-list','new-po'],
+                        'receiving'=>['grn-list','new-grn'],
+                        'purchase-returns'=>['purchase-return-list'],
+                    ],
+                ];
+            foreach($legacy as $moduleSlug=>$menus){
+                $module=Module::where('slug',$moduleSlug)->firstOrFail();
+                foreach($menus as $menuSlug=>$slugs){
+                    $menu=Menu::where('module_id',$module->id)->where('slug',$menuSlug)->firstOrFail();
+                    $custom=ChildMenu::where('menu_id',$menu->id)->whereNotIn('slug',$slugs)->exists();
+                    if($custom)throw new RuntimeException("Review custom child menus before converting {$moduleSlug}/{$menuSlug} to a direct menu.");
+                    $children=ChildMenu::where('menu_id',$menu->id)->whereIn('slug',$slugs);
+                    $ids=(clone $children)->pluck('id');
+                    if($ids->isNotEmpty() && \Illuminate\Support\Facades\Schema::hasTable('approval_workflows') && DB::table('approval_workflows')->whereIn('child_menu_id',$ids)->where('is_enabled',true)->exists()){
+                        throw new RuntimeException("Move or disable active child approval workflows before converting {$moduleSlug}/{$menuSlug}.");
+                    }
+                    $children->delete();
                 }
             }
 

@@ -3,7 +3,7 @@ namespace Tests\Feature;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\Models\{Business,BusinessCategory,BusinessCustomer,User};
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 class EcommerceCustomerAccountTest extends TestCase {
  use RefreshDatabase;
  public function test_customer_cannot_view_or_request_return_for_another_customers_order():void {

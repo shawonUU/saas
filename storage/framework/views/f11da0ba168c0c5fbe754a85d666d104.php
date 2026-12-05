@@ -2,6 +2,7 @@
     // Use existing tenant/navigation context; never load another business's menu.
     $sideBusiness = $business ?? request()->attributes->get('current_business');
     $sideUser = $user ?? \Illuminate\Support\Facades\Auth::guard('business_admin')->user();
+    $sideModules = $sideBusiness && $sideUser ? app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->visibleNavigation($sideBusiness,$sideUser,$modules ?? collect()) : ($modules ?? collect());
     $sideBusinessKey = (string)(data_get($sideBusiness, 'domain') ?: request()->route('business'));
     $sideName = (string)(data_get($sideBusiness, 'name') ?: t('My Store','আমার দোকান'));
     $sideLogoPath = data_get($sideBusiness, 'logo') ?: data_get($sideBusiness, 'logo_path') ?: data_get($sideBusiness, 'business_logo');
@@ -49,7 +50,7 @@
             <svg class="ws-svg" aria-hidden="true"><use href="#rs-i-grid"/></svg><span><?php echo e(t('Dashboard','ড্যাশবোর্ড')); ?></span>
         </a>
        
-        <?php $__empty_1 = true; $__currentLoopData = ($modules ?? collect()); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $module): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+        <?php $__empty_1 = true; $__currentLoopData = $sideModules; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $module): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
             <?php
                 $moduleActive = $sideModule === (string)$module->slug;
                 $moduleIcon = $sideModuleIcons[(string)$module->slug] ?? 'grid';

@@ -21,11 +21,16 @@
         <form method="POST" action="{{ route('business.admin.sales.settings.pos-settings.update', ['business' => $business->domain]) }}" class="pos-settings-card">
             @csrf
             @method('PUT')
+            <input type="hidden" name="settings_version" value="{{ $posFormVersion }}">
+            <input type="hidden" name="branch_context_id" value="{{ $posBranch->id }}">
+            <input type="hidden" name="branch_id" value="{{ $posBranch->id }}">
             <div class="pos-settings-heading">
                 <h2>{{ t('Restaurant · Quick Sale','রেস্টুরেন্ট · দ্রুত বিক্রয়') }}</h2>
                 <p>{{ t('Changes apply to new orders only.','পরিবর্তন শুধু নতুন অর্ডারে প্রযোজ্য হবে।') }}</p>
+                <p>{{ t('Current branch','বর্তমান শাখা') }}: <strong>{{ t($posBranch->name,$posBranch->name_bn) }}</strong> · {{ $posHasOverride?t('Branch override','শাখার নিজস্ব সেটিংস'):t('Business default','বিজনেসের ডিফল্ট সেটিংস') }}</p>
+                @if($posPendingChange)<p role="status">{{ t('A settings change is pending approval.','সেটিংস পরিবর্তন অনুমোদনের অপেক্ষায়।') }} #{{ $posPendingChange->id }}. {{ t('Current settings remain effective.','বর্তমান সেটিংস কার্যকর থাকবে।') }}</p>@endif
             </div>
-            <fieldset class="pos-settings-fields" @disabled(!$permissions['update'])>
+            <fieldset class="pos-settings-fields" @disabled(!$permissions['update'] || $posPendingChange)>
                 <legend class="pos-settings-sr-only">{{ t('Restaurant workflow','রেস্টুরেন্টের কাজের নিয়ম') }}</legend>
                 <label class="pos-settings-field" for="pos-default-service">
                     <span>{{ t('Start new orders as','নতুন অর্ডারের ডিফল্ট সেবা') }}</span>
@@ -53,9 +58,12 @@
                     </select>
                     <small>{{ t('Hold only saves. Kitchen Off always disables automatic sending.','হোল্ড করলে শুধু সংরক্ষণ হয়। কিচেন বন্ধ থাকলে স্বয়ংক্রিয়ভাবে পাঠানোও বন্ধ থাকবে।') }}</small>
                 </label>
+                @if($posHasOverride)
+                    <label class="pos-settings-field"><span><input type="checkbox" name="inherit_default" value="1"> {{ t('Reset to business defaults','বিজনেসের ডিফল্ট সেটিংসে ফিরুন') }}</span><small>{{ t('This removes only the current branch override after approval.','অনুমোদনের পরে শুধু বর্তমান শাখার নিজস্ব সেটিংস সরানো হবে।') }}</small></label>
+                @endif
             </fieldset>
             <p class="pos-settings-note">{{ t('Close dine-in tables when guests leave. Bill and KOT printing are always available.','অতিথি চলে গেলে ডাইন-ইন টেবিল বন্ধ করুন। বিল ও KOT প্রিন্ট সবসময় করা যাবে।') }}</p>
-            @if($permissions['update'])
+            @if($permissions['update'] && !$posPendingChange)
                 <div class="pos-settings-actions"><button type="submit" class="pos-settings-save">{{ t('Save Settings','সেটিংস সংরক্ষণ') }}</button></div>
             @endif
         </form>

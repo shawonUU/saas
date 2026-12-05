@@ -11,7 +11,8 @@
  @include('public.business.admin.sidebar')
  <div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div>
  <main class="workspace-content">
-  <h1>{{ t('Business Date & Day Close','বিজনেস তারিখ ও ডে ক্লোজ') }}</h1>
+  <h1>{{ t('Business-wide Date & Day Close','ব্যবসা-ব্যাপী তারিখ ও ডে ক্লোজ') }}</h1>
+  <p class="bd-info">{{ t('This date remains the financial and audit calendar.','এটি আর্থিক ও অডিট ক্যালেন্ডার হিসেবে বহাল থাকবে।') }} <a style="color:var(--primary);font-weight:700" href="{{ route('business.admin.settings.business.business-date.branch.index',['business'=>request()->route('business')]) }}">{{ t('Manage selected branch operational day','নির্বাচিত শাখার কার্যদিবস নিয়ন্ত্রণ') }}</a></p>
   <p class="bd-info">{{ t('A business date belongs to the day it opened. Closing late starts the new day on the actual close date.','বিজনেস তারিখ যেদিন খোলা হয়েছে সেটিই থাকবে। দেরিতে বন্ধ করলে বন্ধের প্রকৃত তারিখে নতুন দিন শুরু হবে।') }}</p>
   @if($errors->any())<div class="bd-warning">{{ $errors->first() }}</div>@endif
   <div class="bd-panel"><div class="bd-row"><div class="bd-stat"><small>{{ t('Current business date','বর্তমান বিজনেস তারিখ') }}</small><strong>{{ $dayStatus['business_date'] }}</strong></div><div class="bd-stat"><small>{{ t('Today (local calendar)','আজকের তারিখ') }}</small><strong>{{ $dayStatus['today'] }}</strong></div><div class="bd-stat"><small>{{ t('Mode','মোড') }}</small><strong>{{ $state->manual_mode ? t('Manual','ম্যানুয়াল') : t('Automatic','স্বয়ংক্রিয়') }}</strong></div></div></div>

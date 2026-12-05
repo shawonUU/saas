@@ -20,8 +20,8 @@ class ApprovalScopeResolver
         $menu = DB::table('menus')->where('module_id', $module->id)->where('slug', $parts[1])
             ->where('is_active', true)->where('approval_status', 'Approved')->first(['id', 'slug']);
         if (!$menu) return null;
-        $child = isset($parts[2]) ? DB::table('child_menus')->where('menu_id', $menu->id)
-            ->where('slug', $parts[2])->where('is_active', true)
+        $child = count($parts) >= 4 ? DB::table('child_menus')->where('menu_id', $menu->id)
+            ->where('slug', $parts[2])->whereNull('deleted_at')->where('is_active', true)
             ->where('approval_status', 'Approved')->first(['id', 'slug']) : null;
         return ['module_id'=>(int)$module->id, 'menu_id'=>(int)$menu->id,
             'child_menu_id'=>$child ? (int)$child->id : null,

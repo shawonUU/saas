@@ -95,8 +95,9 @@
                                 </td>
                             @endforeach
                             <td><div class="cfg-actions">
-                                @if($permissions['update'])<button type="button" class="cfg-btn cfg-edit" data-id="{{ $record->id }}">{{ t('Edit','সম্পাদনা') }}</button>@endif
-                                @if($permissions['delete'])
+                                @if(isset($pendingChanges[$record->id]))<span class="cfg-code">{{ t('Pending change','পরিবর্তন অপেক্ষমাণ') }} · {{ $pendingChanges[$record->id]->operation }} #{{ $pendingChanges[$record->id]->id }}</span>@endif
+                                @if($permissions['update'] && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))<button type="button" class="cfg-btn cfg-edit" data-id="{{ $record->id }}">{{ t('Edit','সম্পাদনা') }}</button>@endif
+                                @if($permissions['delete'] && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id]))
                                     <form method="POST" action="{{ route($routePrefix.'.destroy',['business'=>$businessKey,'record'=>$record->id]) }}" class="cfg-delete-form">
                                         @csrf @method('DELETE')<button type="submit" class="cfg-btn cfg-danger">{{ t('Delete','মুছে ফেলুন') }}</button>
                                     </form>

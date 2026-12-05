@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Public\Business\Admin\Sales\Orders;
 
 use App\Http\Controllers\Controller;
 use App\Models\Configurations\Variant;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
-use App\Services\Public\Business\Admin\Sales\Orders\NewOrder\Sales;
-use App\Services\Public\Business\Admin\Sales\Orders\OrderDetails\CancelSale;
+use App\Services\Public\Business\Admin\Sales\Orders\SalesOrderApprovalService;
+use App\Services\Public\Business\Admin\Sales\Orders\SaleCancellationApprovalService;
 use App\Services\Public\Business\Admin\Shared\Lists;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,38 +17,43 @@ class OrderController extends Controller
 {
     public function index(Request $r, Access $a)
     {
-        $v = $a->check($r, 'sales', 'orders', 'order-list');
+        $v = $a->check($r, 'sales', 'orders');
         $v['title'] = 'Orders';
-        $v['records'] = Lists::page(Order::where('business_id', $v['business']->id)->where('status', '!=', 'draft'), $r, ['id' => 'number', 'order_no' => 'text', 'channel' => 'text', 'customer_name' => 'text', 'customer_phone' => 'text', 'subtotal' => 'number', 'discount' => 'number', 'total' => 'number', 'paid' => 'number', 'status' => 'text', 'delivery_status' => 'text', 'created_at' => 'date']);
+        $v['records'] = Lists::page(app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->whereNull('deleted_at')->where(fn($q)=>$q->where('status','!=','draft')->orWhereNotNull('approval_input')), $r, ['id' => 'number', 'order_no' => 'text', 'channel' => 'text', 'customer_name' => 'text', 'customer_phone' => 'text', 'subtotal' => 'number', 'discount' => 'number', 'total' => 'number', 'paid' => 'number', 'status' => 'text', 'approval_status'=>'text','posting_status'=>'text', 'delivery_status' => 'text', 'created_at' => 'date']);
 
-        return view('public.business.admin.retail.orders.index', $v);
+        return view('public.business.admin.sales.orders.index', $v);
     }
 
     public function create(Request $r, Access $a)
     {
-        $v = $a->check($r, 'sales', 'orders', 'new-order');
+        $v = $a->check($r, 'sales', 'orders', null, 'create');
         $v['title'] = 'New Sale';
+        $v['warehouses']=app(\App\Services\Public\Business\Admin\Configurations\Branch\DocumentLocation::class)->choices($v['business'],$v['user'])->get();
+        $v['warehouse']=app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->choose($v['business'],$v['user'],$r->integer('warehouse_id')?:null);
         $v['variants'] = Variant::with('product')->where('business_id', $v['business']->id)->where('is_active', true)->get()->filter(fn ($x) => $x->product?->is_active && ! $x->product?->is_ingredient);
-        $v['customers'] = DB::table('business_customers')->where('business_id', $v['business']->id)->where('is_active', true)->get();
-        $v['taxes'] = DB::table('config_taxes')->where('business_id', $v['business']->id)->where('is_active', true)->get();
+        $v['variants']=app(\App\Services\Public\Business\Admin\Configurations\Products\BranchCatalogPricing::class)->visible($v['business'],(int)$v['warehouse']->branch_id,$v['variants']);
+        $localStocks=DB::table('warehouse_stocks')->where('business_id',$v['business']->id)->where('warehouse_id',$v['warehouse']->id)->pluck('quantity','variant_id');
+        $v['variants']->each(fn($variant)=>$variant->setAttribute('stock',max(0,min((float)$variant->stock,(float)($localStocks[$variant->id]??0)))));
+        $v['customers'] = DB::table('business_customers')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id', $v['business']->id)->where('is_active', true)->get();
+        $v['taxes'] = DB::table('config_taxes')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id', $v['business']->id)->where('is_active', true)->get();
         $v['channel'] = 'admin';
 
-        return view('public.business.admin.retail.orders.form', $v);
+        return view('public.business.admin.sales.orders.form', $v);
     }
 
-    public function store(Request $r, Access $a, Sales $service)
+    public function store(Request $r, Access $a, SalesOrderApprovalService $service)
     {
-        $v = $a->check($r, 'sales', 'orders', 'new-order', 'create');
+        $v = $a->check($r, 'sales', 'orders', null, 'create');
         $b = $v['business'];
         $d = $this->rules($r, $b->id);
-        $order = $service->create($b, $d, 'admin');
+        $order = $service->submit($b, $v['user'], $d);
 
-        return redirect()->route('business.admin.sales.orders.order-details.show', ['order' => $order->id])->with('success', t('Sale posted with accounting entries.', 'বিক্রয় ও হিসাব পোস্ট হয়েছে।'));
+        return redirect()->route('business.admin.sales.orders.show', ['order' => $order->id])->with('success', $order->posting_status==='posted'?t('Sale posted with accounting entries.', 'বিক্রয় ও হিসাব পোস্ট হয়েছে।'):t('Sale saved for approval. No stock or accounts posted.', 'বিক্রয় অনুমোদনের জন্য সংরক্ষিত। স্টক বা হিসাব পোস্ট হয়নি।'));
     }
 
     public static function rules(Request $r, int $businessId): array
     {
-        return $r->validate(['request_key' => 'nullable|string|max:90', 'customer_id' => ['nullable', Rule::exists('business_customers', 'id')->where('business_id', $businessId)],
+        return $r->validate(['warehouse_id'=>'nullable|integer|min:1','request_key' => 'nullable|string|max:90', 'customer_id' => ['nullable', Rule::exists('business_customers', 'id')->where('business_id', $businessId)->where('approval_status','Approved')->where('is_active',true)->whereNull('deleted_at')],
             'customer_name' => 'nullable|string|max:255', 'customer_phone' => 'nullable|string|max:40', 'customer_address' => 'nullable|string|max:2000',
             'items' => 'required|array|min:1|max:100', 'items.*.variant_id' => 'required|integer', 'items.*.quantity' => 'required|numeric|gt:0|max:999999',
             'discount' => 'nullable|numeric|min:0', 'coupon_code' => 'nullable|string|max:50', 'tax_id' => 'nullable|integer', 'shipping' => 'nullable|numeric|min:0',
@@ -57,20 +62,23 @@ class OrderController extends Controller
 
     public function show(Request $r, Access $a, string $business, ?int $order = null)
     {
-        $v = $a->check($r, 'sales', 'orders', 'order-details');
+        $v = $a->check($r, 'sales', 'orders');
         $v['title'] = 'Order Details';
-        $v['order'] = $order ? Order::where('business_id', $v['business']->id)->where('status', '!=', 'draft')->with(['items' => fn ($q) => $q->where(fn ($x) => $x->whereNull('kitchen_status')->orWhere('kitchen_status', '!=', 'void'))->with('variant')])->findOrFail($order) : null;
-        $v['orders'] = Order::where('business_id', $v['business']->id)->where('status', '!=', 'draft')->latest()->limit(100)->get();
+        $v['order'] = $order ? app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->whereNull('deleted_at')->where(fn($q)=>$q->where('status','!=','draft')->orWhereNotNull('approval_input'))->with(['items' => fn ($q) => $q->where(fn ($x) => $x->whereNull('kitchen_status')->orWhere('kitchen_status', '!=', 'void'))->with('variant')])->findOrFail($order) : null;
+        $v['orders'] = app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->whereNull('deleted_at')->where(fn($q)=>$q->where('status','!=','draft')->orWhereNotNull('approval_input'))->latest()->limit(100)->get();
 
-        return view('public.business.admin.retail.orders.show', $v);
+        $v['cancellations']=$order?app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(\App\Models\Public\Business\Admin\Sales\Orders\SaleActionRequest::query(),$v['business'],$v['user'])->where('kind','cancel')->where('document_id',$order)->whereNull('deleted_at')->latest('id')->limit(20)->get():collect();
+        $v['orderBranch']=$v['order']?DB::table('branches')->where('business_id',$v['business']->id)->where('id',$v['order']->branch_id)->value('name'):null;
+        $v['orderWarehouse']=$v['order']?DB::table('warehouses')->where('business_id',$v['business']->id)->where('id',$v['order']->warehouse_id)->value('name'):null;
+        return view('public.business.admin.sales.orders.show', $v);
     }
 
-    public function cancel(Request $r, string $business, int $order, Access $a, CancelSale $service)
+    public function cancel(Request $r, string $business, int $order, Access $a, SaleCancellationApprovalService $service)
     {
-        $v = $a->check($r, 'sales', 'orders', 'order-details', 'delete');
-        $record = Order::where('business_id', $v['business']->id)->where('status', '!=', 'draft')->findOrFail($order);
-        $service->cancel($v['business'], $record);
+        $v = $a->check($r, 'sales', 'orders', null, 'delete');
+        $record = app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->whereNull('deleted_at')->where(fn($q)=>$q->where('status','!=','draft')->orWhereNotNull('approval_input'))->findOrFail($order);
+        $data=$r->validate(['request_key'=>'required|uuid','reason'=>'nullable|string|max:255']);$instruction=$service->submit($v['business'],$v['user'],$data+['order_id'=>$record->id]);
 
-        return back()->with('success', t('Unpaid order cancelled and stock/accounts reversed.', 'অপরিশোধিত অর্ডার বাতিল; স্টক ও হিসাব ফেরত হয়েছে।'));
+        return back()->with('success', $instruction->posting_status==='posted'?t('Unpaid order cancelled and stock/accounts reversed.', 'অপরিশোধিত অর্ডার বাতিল; স্টক ও হিসাব ফেরত হয়েছে।'):t('Cancellation saved for approval. Order is still active until final approval.','বাতিল আবেদন সংরক্ষিত। শেষ অনুমোদনের আগে অর্ডার সক্রিয়।'));
     }
 }

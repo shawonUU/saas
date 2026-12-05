@@ -7,13 +7,17 @@ $initialChild = $useOld ? old('child_menu_id') : ($entry?->child_menu_id);
 $chosenUsers = $useOld && is_array(old('step_users')) ? old('step_users') : ($entry ? $entry->steps->pluck('approver_user_id')->all() : [null]);
 if (!$chosenUsers) $chosenUsers = [null];
 $legacySteps = $entry && $entry->steps->contains(fn($step) => $step->approver_user_id === null);
+$conditionValues=json_decode($entry?->conditions??'[]',true)?:[];
+foreach(['min_total','max_total'] as $field)if(isset($conditionValues[$field]))$conditionValues[$field]=number_format($conditionValues[$field]/100,2,'.','');
+if($useOld)$conditionValues=old('conditions',[]);
+$initialAction=$useOld?old('action_key'):($entry?->action_key);
 $enabledValue = $useOld ? old('is_enabled') : ($entry?->is_enabled ? '1' : '0');
 @endphp
 <dialog class="ap-dialog ap-workflow-dialog" id="{{ $dialogId }}" aria-labelledby="{{ $dialogId }}-title">
-<form method="POST" action="{{ $postUrl }}" data-ap-workflow-form data-initial-module="{{ $initialModule }}" data-initial-menu="{{ $initialMenu }}" data-initial-child="{{ $initialChild }}">
+<form method="POST" action="{{ $postUrl }}" data-ap-workflow-form data-initial-module="{{ $initialModule }}" data-initial-menu="{{ $initialMenu }}" data-initial-child="{{ $initialChild }}" data-initial-action="{{ $initialAction }}">
     @csrf
     <input type="hidden" name="_form_scope" value="{{ $formScope }}">
-    @if($entry) @method('PUT') @endif
+    @if($entry) @method('PUT') <input type="hidden" name="expected_version" value="{{ $entry->version_no }}"> @endif
     <div class="ap-dialog-head ap-modal-top">
         <div class="ap-modal-identity">
             <span class="ap-modal-icon" aria-hidden="true">✦</span>
@@ -51,8 +55,25 @@ $enabledValue = $useOld ? old('is_enabled') : ($entry?->is_enabled ? '1' : '0');
                     @if($entry)<input type="hidden" name="child_menu_id" value="{{ $entry->child_menu_id }}">@endif
                 </label>
             </div>
+            <div class="ap-settings-grid" style="margin-top:12px">
+                <label class="ap-field">{{ t('Approval action','অনুমোদনের কাজ') }}<select name="action_key" data-ap-action @disabled((bool)$entry)><option value="">{{ t('All actions in this scope (fallback)','এই স্কোপের সব কাজ (ফলব্যাক)') }}</option></select>@if($entry)<input type="hidden" name="action_key" value="{{ $entry->action_key }}">@endif</label>
+                <label class="ap-field">{{ t('Priority (higher wins)','অগ্রাধিকার (বেশি নম্বর আগে)') }}<input type="number" name="priority" min="1" max="1000000" value="{{ $useOld ? old('priority',100) : ($entry?->priority??100) }}"></label>
+                <label class="ap-field">{{ t('Deadline per step (hours; 0 = none)','প্রতি ধাপের সময়সীমা (ঘণ্টা; ০ = নেই)') }}<input type="number" name="sla_hours" min="0" max="8760" value="{{ $useOld ? old('sla_hours',0) : ($entry?->sla_hours??0) }}"></label>
+            </div>
+            <div data-ap-conditions class="ap-settings-grid" style="margin-top:12px">
+                <label class="ap-field" data-ap-condition="min_total">{{ t('Minimum amount (inclusive)','সর্বনিম্ন মূল্য (সহ)') }}<input type="number" step="0.01" min="0" max="999999999999.99" name="conditions[min_total]" value="{{ $conditionValues['min_total']??'' }}"></label>
+                <label class="ap-field" data-ap-condition="max_total">{{ t('Maximum amount (exclusive)','সর্বোচ্চ মূল্য (বাদে)') }}<input type="number" step="0.01" min="0" max="999999999999.99" name="conditions[max_total]" value="{{ $conditionValues['max_total']??'' }}"></label>
+                @foreach(['warehouse_id'=>t('Warehouse','গুদাম'),'from_warehouse_id'=>t('Source warehouse','উৎস গুদাম'),'to_warehouse_id'=>t('Destination warehouse','গন্তব্য গুদাম')] as $field=>$label)
+                <label class="ap-field" data-ap-condition="{{ $field }}">{{ $label }}<select name="conditions[{{ $field }}]"><option value="">{{ t('Any','যেকোনো') }}</option>@foreach($warehouses as $warehouse)<option value="{{ $warehouse->id }}" @selected((string)($conditionValues[$field]??'')===(string)$warehouse->id)>{{ $warehouse->name }}</option>@endforeach</select></label>
+                @endforeach
+                @foreach(['branch_id'=>t('Branch','শাখা'),'from_branch_id'=>t('Source branch','উৎস শাখা'),'to_branch_id'=>t('Destination branch','গন্তব্য শাখা')] as $field=>$label)
+                <label class="ap-field" data-ap-condition="{{ $field }}">{{ $label }}<select name="conditions[{{ $field }}]"><option value="">{{ t('Any','যেকোনো') }}</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((string)($conditionValues[$field]??'')===(string)$branch->id)>{{ navName($branch) }}</option>@endforeach</select></label>
+                @endforeach
+                <label class="ap-field" data-ap-condition="operation">{{ t('Change type','পরিবর্তনের ধরন') }}<select name="conditions[operation]"><option value="">{{ t('Any','যেকোনো') }}</option>@foreach(['create','update','delete'] as $op)<option value="{{ $op }}" @selected(($conditionValues['operation']??'')===$op)>{{ ucfirst($op) }}</option>@endforeach</select></label>
+            </div>
+            <div class="ap-note">{{ t('All supplied conditions must match. A matching action rule wins by priority. If no action rule matches, the ordinary scope rule applies; if none exists, normal auto-approval applies. Equal-priority matches are blocked.','সব শর্ত মিলতে হবে। Action rule অগ্রাধিকার অনুযায়ী কার্যকর হবে। কোনোটি না মিললে সাধারণ স্কোপের নিয়ম; সেটিও না থাকলে স্বাভাবিক স্বয়ংক্রিয় অনুমোদন। সমান অগ্রাধিকার মিললে বন্ধ থাকবে।') }}</div>
             <div class="ap-scope-preview"><span class="ap-scope-icon">◎</span><span data-ap-scope-summary>{{ t('Choose a module to preview the rule scope.','স্কোপ দেখতে একটি মডিউল নির্বাচন করুন।') }}</span></div>
-            <div class="ap-note">{{ t('The most specific active workflow wins: Child Menu → Menu → Module. An enabled rule queues changes BEFORE stock, accounts or other posting.', 'সবচেয়ে নির্দিষ্ট নিয়ম আগে প্রযোজ্য: চাইল্ড মেনু → মেনু → মডিউল। চালু থাকলে স্টক, হিসাব বা অন্য কোনো পোস্টিংয়ের আগে আবেদন পেন্ডিং থাকবে।') }}</div>
+            <div class="ap-note">{{ t('A matching action policy wins; otherwise Child Menu → Menu → Module. An enabled rule queues changes BEFORE stock, accounts or other posting.', 'সবচেয়ে নির্দিষ্ট নিয়ম আগে প্রযোজ্য: চাইল্ড মেনু → মেনু → মডিউল। চালু থাকলে স্টক, হিসাব বা অন্য কোনো পোস্টিংয়ের আগে আবেদন পেন্ডিং থাকবে।') }}</div>
         </section>
         <section class="ap-section ap-steps" aria-label="{{ t('Approval steps','অনুমোদনের ধাপ') }}">
             <div class="ap-step-heading">

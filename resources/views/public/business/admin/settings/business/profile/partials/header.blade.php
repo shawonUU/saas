@@ -19,6 +19,16 @@
         <div class="saas-header-actions" id="saas-header-actions"
              data-notification-url="{{ route('business.admin.settings.business.notifications.latest', ['business'=>$storeCode]) }}"
              data-notification-read-all="{{ route('business.admin.settings.business.notifications.read-all', ['business'=>$storeCode]) }}">
+            @php($locationOptions=request()->attributes->get('available_branches',collect()))
+            @if($locationOptions->count()>1)
+                <form method="POST" action="{{ route('business.admin.branch-context.switch',['business'=>$storeCode]) }}" style="display:flex;align-items:center;gap:6px;min-width:0">@csrf
+                    <select name="branch_id" class="saas-topbar-control" style="max-width:170px;min-width:80px" aria-label="{{ t('Current branch','বর্তমান শাখা') }}" data-current="{{ request()->attributes->get('current_branch')?->id }}" data-confirm="{{ t('Switch branch? Unsaved changes will be lost.','শাখা পরিবর্তন করবেন? অসংরক্ষিত পরিবর্তন হারিয়ে যাবে।') }}" onchange="if(confirm(this.dataset.confirm)){this.form.submit()}else{this.value=this.dataset.current}">
+                        @foreach($locationOptions as $location)<option value="{{ $location->id }}" @selected((int)$location->id===(int)request()->attributes->get('current_branch')?->id)>{{ navName($location) }}</option>@endforeach
+                    </select><noscript><button type="submit" class="saas-topbar-control">{{ t('Switch','বদলান') }}</button></noscript>
+                </form>
+            @elseif(request()->attributes->get('multiple_branches')&&request()->attributes->get('current_branch'))
+                <span class="saas-topbar-control" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ navName(request()->attributes->get('current_branch')) }}">{{ navName(request()->attributes->get('current_branch')) }}</span>
+            @endif
             <div class="saas-topbar-preferences" aria-label="{{ t('Display preferences', 'ডিসপ্লে সেটিংস') }}">
                 <button type="button" id="theme-toggle" class="saas-topbar-control saas-topbar-theme" aria-pressed="false"
                         aria-label="{{ t('Toggle dark and light mode', 'ডার্ক ও লাইট মোড পরিবর্তন করুন') }}">

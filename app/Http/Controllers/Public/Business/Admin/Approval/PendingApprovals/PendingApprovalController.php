@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Public\Business\Admin\Approval\PendingApprovals;
 use App\Http\Controllers\Controller;
 use App\Models\Public\Business\Admin\Approval\PendingApprovals\ApprovalRequest;
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalApproverPolicy;
+use App\Services\Public\Business\Admin\Approval\Core\ApprovalEngine;
+use App\Models\BusinessUser;
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalRegistry;
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\DeferredApprovalExecutor;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
@@ -20,20 +22,44 @@ class PendingApprovalController extends Controller
         $business = $ctx['business'];
         $actor = $ctx['user'];
         $canReview = $access->permissions($ctx, 'approval', 'pending-approvals')['update'];
-        $valid = $request->validate(['approval_status'=>['nullable','in:Pending,Approved,Rejected,Cancelled'],
-            'subject_table'=>['nullable','string','max:100']]);
-        $query = ApprovalRequest::with(['workflow.steps.approverUser', 'decisions'])->where('business_id', $business->id);
-        $query->where('approval_status', !empty($valid['approval_status']) ? $valid['approval_status'] : 'Pending');
-        if (!empty($valid['subject_table'])) $query->where('subject_table', $valid['subject_table']);
-        $records = $query->orderByDesc('id')->paginate(20)->withQueryString();
+        $isOwner=$actor->isOwnerOf($business);$actorId=(int)$actor->id;
+        $isAdmin=in_array(strtolower((string)($actor->role?->name??'')),['owner','admin'],true);
+        $valid=$request->validate(['approval_status'=>['nullable','in:All,Pending,Approved,Rejected,Cancelled'],'subject_table'=>['nullable','string','max:100'],'tab'=>['nullable','in:inbox,mine,history,all']]);
+        $tab=$valid['tab']??($isOwner?'all':'inbox');
+        if($tab==='all'&&!$isOwner)abort(403);
+        $query=ApprovalRequest::with(['workflow.steps.approverUser','decisions'])->where('business_id',$business->id);
+        app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->scopeApprovals($query,$business,$actor);
+        $status=$valid['approval_status']??($tab==='history'?'All':'Pending');
+        if($tab==='inbox'){
+            $query->where('approval_status','Pending')->where(function($q)use($actor,$actorId,$isOwner,$isAdmin){
+                $q->where(function($x)use($actorId){$x->whereNotNull('action_key')->where('current_assignee_id',$actorId);})->orWhere(function($x)use($actor,$actorId,$isOwner,$isAdmin){$x->whereNull('action_key')->whereExists(function($z)use($actor,$actorId,$isOwner,$isAdmin){$z->selectRaw('1')->from('approval_workflow_steps as s')->whereColumn('s.business_id','approval_requests.business_id')->whereColumn('s.workflow_id','approval_requests.workflow_id')->whereColumn('s.step_order','approval_requests.current_step')->where(function($t)use($actor,$actorId,$isOwner,$isAdmin){$t->where('s.approver_user_id',$actorId)->orWhere(function($u)use($actor,$isOwner,$isAdmin){$u->whereNull('s.approver_user_id')->where(function($v)use($actor,$isOwner,$isAdmin){$v->where(function($w)use($actor){$w->whereNotNull('s.approver_role_id')->where('s.approver_role_id',$actor->role_id);});if($isOwner||$isAdmin)$v->orWhereNull('s.approver_role_id');});});});});});
+            });
+        }elseif($tab==='mine')$query->where('requested_by',$actorId);
+        elseif($tab==='history'){
+            $query->where('approval_status','<>','Pending');
+            if(!$isOwner)$query->where(function($q)use($actorId){$q->where('requested_by',$actorId)->orWhere('decided_by',$actorId)->orWhereExists(fn($s)=>$s->selectRaw('1')->from('approval_decisions as d')->whereColumn('d.business_id','approval_requests.business_id')->whereColumn('d.approval_request_id','approval_requests.id')->where('d.actor_id',$actorId));});
+        }
+        if($tab!=='inbox'&&$status!=='All')$query->where('approval_status',$status);
+        if(!empty($valid['subject_table']))$query->where('subject_table',$valid['subject_table']);
+        $records=$query->orderByDesc('id')->paginate(20)->withQueryString();
         $deferredActions = Schema::hasTable('approval_deferred_actions')
             ? DB::table('approval_deferred_actions')->where('business_id', $business->id)
                 ->whereIn('approval_request_id', $records->pluck('id')->all())->get()->keyBy('approval_request_id')
             : collect();
-        $isOwner = $actor->isOwnerOf($business);
-        $isAdmin = in_array(strtolower((string)($actor->role?->name ?? '')), ['owner','admin'], true);
-        $actions = [];
+        $actions = []; $snapshots=[];
         foreach ($records as $entry) {
+            if ($entry->action_key) {
+                $ids=app(ApprovalEngine::class)->steps($entry);
+                $assigned=$entry->current_assignee_id;
+                $open=$entry->approval_status==='Pending';
+                $canSee=true; // SQL visibility filter already limits this page to owner, requester, assignee or decision participant.
+                if ($canSee) $snapshots[$entry->id]=json_decode($entry->document_snapshot,true,512,JSON_THROW_ON_ERROR);
+                $actions[$entry->id]=['review'=>$open && $canReview && (int)$assigned===(int)$actor->id && (int)$entry->requested_by!==(int)$actor->id,
+                    'cancel'=>$open && $canReview && ($isOwner || (int)$entry->requested_by===(int)$actor->id),
+                    'approver'=>BusinessUser::where('business_id',$business->id)->whereKey($assigned)->value('name')??'—',
+                    'step_count'=>count($ids),'reassign'=>$open && $isOwner && $canReview && $assigned!==null];
+                continue;
+            }
             $step = $entry->workflow?->steps?->firstWhere('step_order', $entry->current_step);
             $open = $entry->approval_status === 'Pending';
             $actions[$entry->id] = [
@@ -44,7 +70,26 @@ class PendingApprovalController extends Controller
                     ? t('Legacy approval step', 'আগের পদ্ধতির অনুমোদন ধাপ') : t('Unassigned', 'অনির্ধারিত')),
             ];
         }
-        return view('public.business.admin.approval.pending-approvals.index', compact('records', 'business', 'canReview', 'actions', 'deferredActions'));
+        $visible=app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->scopeApprovals(ApprovalRequest::where('business_id',$business->id),$business,$actor)->select('id');
+        $events=DB::table('approval_events')->where('business_id',$business->id)->where('recipient_id',$actorId)->whereIn('approval_request_id',$visible);
+        $notifications=(clone $events)->orderByDesc('id')->limit(20)->get();$unread=(clone $events)->whereNull('read_at')->count();
+        $reassignments=DB::table('approval_task_reassignments')->where('business_id',$business->id)->whereIn('approval_request_id',$records->pluck('id'))->orderBy('id')->get()->groupBy('approval_request_id');
+        $versions=DB::table('approval_workflow_versions')->where('business_id',$business->id)->whereIn('id',$records->pluck('workflow_version_id')->filter())->get()->keyBy('id');
+        $users=$isOwner?BusinessUser::where('business_id',$business->id)->where('is_active',true)->where('approval_status','Approved')->orderBy('name')->get(['id','name']):collect();
+        return view('public.business.admin.approval.pending-approvals.index', compact('records','business','canReview','actions','deferredActions','snapshots','tab','status','isOwner','notifications','unread','reassignments','versions','users'));
+    }
+    public function readNotifications(Request $request,string $business,Access $access)
+    {
+        $ctx=$access->check($request,'approval','pending-approvals');
+        DB::table('approval_events')->where('business_id',$ctx['business']->id)->where('recipient_id',$ctx['user']->id)->whereNull('read_at')->update(['read_at'=>now(),'updated_at'=>now()]);
+        return back();
+    }
+    public function reassign(Request $request,string $business,int $record,Access $access,ApprovalEngine $engine)
+    {
+        $ctx=$access->check($request,'approval','pending-approvals',null,'update');
+        $v=$request->validate(['to_user_id'=>'required|integer|min:1','reason'=>'required|string|max:2000','expected_step'=>'required|integer|min:1','expected_assignee'=>'required|integer|min:1']);
+        $engine->reassign($ctx['business'],$ctx['user'],$record,(int)$v['to_user_id'],$v['reason'],(int)$v['expected_step'],(int)$v['expected_assignee']);
+        return back()->with('success',t('Approval task reassigned.','অনুমোদনের দায়িত্ব পরিবর্তন হয়েছে।'));
     }
 
     public function decision(Request $request, string $business, int $record, Access $access,
@@ -53,10 +98,17 @@ class PendingApprovalController extends Controller
         $ctx = $access->check($request, 'approval', 'pending-approvals', null, 'update');
         $actor = $ctx['user'];
         $values = $request->validate(['decision'=>['required','in:Approved,Rejected,Cancelled'],
-            'comment'=>['nullable','string','max:2000']]);
+            'comment'=>['nullable','string','max:2000'],'expected_step'=>['nullable','integer','min:1']]);
+        $document=ApprovalRequest::where('business_id',$ctx['business']->id)->findOrFail($record);
+        app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->assertSubject($ctx['business'],$actor,$document->action_key,(int)$document->subject_id);
+        if ($document->action_key) {
+            app(ApprovalEngine::class)->decide($ctx['business'],$actor,$record,$values['decision'],$values['comment']??null,(int)($values['expected_step']??0));
+            return back()->with('success',t('Approval decision saved.', 'অনুমোদনের সিদ্ধান্ত সংরক্ষিত।'));
+        }
         DB::transaction(function () use ($ctx, $actor, $record, $registry, $policy, $values) {
             $entry = ApprovalRequest::with('workflow.steps')->where('business_id', $ctx['business']->id)
                 ->lockForUpdate()->findOrFail($record);
+            if(isset($values['expected_step'])&&(int)$values['expected_step']!==(int)$entry->current_step)throw ValidationException::withMessages(['decision'=>'Approval step changed. Reload.']);
             if ($entry->approval_status !== 'Pending') {
                 throw ValidationException::withMessages(['decision'=>t('Already processed.', 'এই আবেদন আগেই নিষ্পত্তি হয়েছে।')]);
             }

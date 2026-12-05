@@ -1,0 +1,22 @@
+@extends('public.business.admin.layout')
+@section('content')
+<div class="ret-page listui-page">
+@include('public.business.admin.retail._styles')
+@include('public.business.admin.shared.list-ui.styles')
+@include('public.business.admin.sidebar')
+<div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div><main class="workspace-content">
+<div class="ret-title cfg-heading"><div><button type="button" class="ret-btn alt ret-mobile-nav" data-ws-sidebar-toggle>☰</button><div class="cfg-eyebrow">{{ t('Configurations','কনফিগারেশন') }}</div><h1>{{ t('Warehouses','গুদামসমূহ') }}</h1><p>{{ t('Every warehouse belongs to one branch. Move stock using a transfer, not by changing its branch.','প্রতিটি গুদাম একটি শাখার অধীনে। শাখা পরিবর্তন করে নয়, স্টক ট্রান্সফার দিয়ে পণ্য স্থানান্তর করুন।') }}</p></div></div>
+@if($permissions['create']??false)
+<div class="listui-add"><button type="button" class="ret-btn" data-listui-open="warehouse-create">+ {{ t('Add Warehouse','গুদাম যোগ') }}</button></div>
+<div class="listui-overlay" id="warehouse-create" data-listui-modal hidden><div class="listui-dialog" role="dialog" aria-modal="true" tabindex="-1"><div class="listui-dialog-head"><h2>{{ t('Add Warehouse','গুদাম যোগ') }}</h2><button type="button" class="listui-dialog-close" data-listui-close>×</button></div><div class="listui-dialog-body"><form class="ret-card" method="POST" action="{{ route($warehouseRoute.'.store') }}">@csrf
+<div class="ret-grid"><div class="ret-field"><label>{{ t('Branch','শাখা') }}</label><select class="ret-input" name="branch_id" required>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((int)old('branch_id',request()->attributes->get('current_branch')?->id)===(int)$branch->id)>{{ navName($branch) }}</option>@endforeach</select></div><div class="ret-field"><label>{{ t('Code','কোড') }}</label><input class="ret-input" name="code" maxlength="30" required value="{{ old('code') }}"></div><div class="ret-field"><label>{{ t('Warehouse Name','গুদামের নাম') }}</label><input class="ret-input" name="name" maxlength="255" required value="{{ old('name') }}"></div></div><button class="ret-btn" style="margin-top:12px">{{ t('Save Warehouse','গুদাম সংরক্ষণ') }}</button></form></div></div></div>
+@endif
+<div class="ret-card"><div class="ret-table-wrap"><table class="ret-table"><thead><tr><th>{{ t('Code','কোড') }}</th><th>{{ t('Warehouse','গুদাম') }}</th><th>{{ t('Branch','শাখা') }}</th><th>{{ t('Approval','অনুমোদন') }}</th><th>{{ t('Active','সক্রিয়') }}</th><th>{{ t('Action','কাজ') }}</th></tr></thead><tbody>
+@forelse($records as $record)<tr><td>{{ $record->code }} @if($record->is_default)<small>({{ t('Default','ডিফল্ট') }})</small>@endif</td><td>{{ $record->name }}</td><td>{{ $record->branch?navName($record->branch):'—' }}</td><td>{{ $record->approval_status }} @if(isset($pending[$record->id])) · {{ t('Change pending','পরিবর্তন অপেক্ষমাণ') }} @endif</td><td>{{ $record->is_active?t('Yes','হ্যাঁ'):t('No','না') }}</td><td>@if(($permissions['update']??false)&&$record->approval_status==='Approved'&&$record->is_active&&!isset($pending[$record->id]))<button type="button" class="ret-btn alt" data-listui-open="warehouse-edit-{{ $record->id }}">{{ t('Rename','নাম পরিবর্তন') }}</button>@endif</td></tr>@empty<tr><td colspan="6">{{ t('No warehouses found.','কোনো গুদাম নেই।') }}</td></tr>@endforelse
+</tbody></table></div>{{ $records->links() }}</div>
+@foreach($records as $record) @if(($permissions['update']??false)&&$record->approval_status==='Approved'&&$record->is_active&&!isset($pending[$record->id]))
+<div class="listui-overlay" id="warehouse-edit-{{ $record->id }}" data-listui-modal hidden><div class="listui-dialog" role="dialog" aria-modal="true" tabindex="-1"><div class="listui-dialog-head"><h2>{{ t('Rename Warehouse','গুদামের নাম পরিবর্তন') }} · {{ $record->code }}</h2><button type="button" class="listui-dialog-close" data-listui-close>×</button></div><div class="listui-dialog-body"><form method="POST" class="ret-card" action="{{ route($warehouseRoute.'.update',['record'=>$record->id]) }}">@csrf @method('PUT')<div class="ret-field"><label>{{ t('Warehouse Name','গুদামের নাম') }}</label><input class="ret-input" name="name" maxlength="255" required value="{{ $record->name }}"></div><button class="ret-btn" style="margin-top:12px">{{ t('Save Changes','পরিবর্তন সংরক্ষণ') }}</button></form></div></div></div>
+@endif @endforeach
+</main></div>
+@include('public.business.admin.shared.list-ui.scripts')
+@endsection

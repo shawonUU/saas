@@ -12,7 +12,7 @@ use App\Models\Configurations\Product;
 use App\Models\Configurations\Variant;
 use App\Models\Menu;
 use App\Models\Module;
-use App\Models\Sales\Order;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
 use App\Models\User;
 use App\Services\BusinessSubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
