@@ -9,6 +9,13 @@ Route::domain('admin.'.$domain)->middleware(['portal.auth:authority','auth.sessi
 // Authority-only Portal / Admin / Module / Menu / Child Menu route groups.
 Route::domain('admin.'.$domain)->middleware(['portal.auth:authority','auth.session','business.audit.context'])
     ->name('authority.admin.')->group(function () {
+        Route::prefix('platform-settings/notifications')->name('notifications.')->group(function () {
+            require __DIR__.'/PlatformSettings/Notifications/Dashboard/routes.php';
+            require __DIR__.'/PlatformSettings/Notifications/Inbox/routes.php';
+            require __DIR__.'/PlatformSettings/Notifications/ChannelAccess/routes.php';
+            require __DIR__.'/PlatformSettings/Notifications/Announcements/routes.php';
+            require __DIR__.'/PlatformSettings/Notifications/Templates/routes.php';
+        });
         Route::prefix('platform-settings/navigation')->name('navigation.')->group(function () {
             require __DIR__.'/NavigationManagement/Modules/routes.php';
             require __DIR__.'/NavigationManagement/Menus/routes.php';

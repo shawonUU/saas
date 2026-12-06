@@ -140,7 +140,7 @@
                                 </th>
                             @endforeach
 
-                            <th>{{ t('Actions', 'কার্যক্রম') }}</th>
+                            <th data-admin-actions>{{ t('Actions', 'কার্যক্রম') }}</th>
                         </tr>
 
                         <tr class="cfg-filter-row" id="cfg-filter-row">
@@ -250,7 +250,9 @@
 
                                     <td title="{{ $record->getAttribute($column) }}">
 
-                                        @if($column === 'code')
+                                        @if($column==='approval_status')
+                                            @include('portals.partials.approval-status',['approvalRecord'=>$record])
+                                        @elseif($column==='code')
 
                                             <span class="cfg-code">
                                                 {{ $record->code }}

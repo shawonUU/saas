@@ -24,12 +24,12 @@
     <table>
         <thead><tr>
             <th style="width:5%">{{ t('ID','আইডি') }}</th><th style="width:10%">{{ t('Code','কোড') }}</th>
-            <th style="width:15%">{{ t('Customer Name','কাস্টমারের নাম') }}</th>
-            <th style="width:15%">{{ t('Bangla Name','বাংলা নাম') }}</th>
-            <th style="width:12%">{{ t('Phone','ফোন') }}</th>
-            <th style="width:17%">{{ t('Email','ইমেইল') }}</th>
-            <th style="width:18%">{{ t('Address','ঠিকানা') }}</th>
-            <th style="width:8%">{{ t('Status','অবস্থা') }}</th>
+            <th style="width:14%">{{ t('Customer Name','কাস্টমারের নাম') }}</th>
+            <th style="width:14%">{{ t('Bangla Name','বাংলা নাম') }}</th>
+            <th style="width:11%">{{ t('Phone','ফোন') }}</th>
+            <th style="width:14%">{{ t('Email','ইমেইল') }}</th>
+            <th style="width:14%">{{ t('Address','ঠিকানা') }}</th>
+            <th style="width:8%">{{ t('Status','অবস্থা') }}</th><th style="width:10%">{{ t('Approval Status','অনুমোদনের অবস্থা') }}</th>
         </tr></thead>
         <tbody>
             @forelse($records as $record)
@@ -38,10 +38,10 @@
                     <td>{{ $record->name }}</td><td>{{ $record->name_bn }}</td>
                     <td>{{ $record->phone }}</td><td>{{ $record->email }}</td>
                     <td>{{ $record->address }}</td>
-                    <td>{{ $record->is_active ? t('Active','সক্রিয়') : t('Inactive','নিষ্ক্রিয়') }}</td>
+                    <td>{{ $record->is_active ? t('Active','সক্রিয়') : t('Inactive','নিষ্ক্রিয়') }}</td><td>{{ $record->approval_status ?? '—' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="empty">{{ t('No matching customers found','কোনো কাস্টমার পাওয়া যায়নি') }}</td></tr>
+                <tr><td colspan="9" class="empty">{{ t('No matching customers found','কোনো কাস্টমার পাওয়া যায়নি') }}</td></tr>
             @endforelse
         </tbody>
     </table>

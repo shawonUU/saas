@@ -21,7 +21,7 @@
 </details>
 <section class="ap-card">
 <form class="ap-toolbar" method="GET"><input type="hidden" name="tab" value="{{ $tab }}"><span style="margin-right:auto">{{ $records->total() }} {{ t('matching records','রেকর্ড') }}</span><select name="approval_status" class="ap-btn"><option value="All" @selected($status==='All')>All</option><option value="Pending" @selected($status==='Pending')>Pending</option>@foreach(['Approved','Rejected','Cancelled'] as $filterStatus)<option value="{{ $filterStatus }}" @selected($status===$filterStatus)>{{ $filterStatus }}</option>@endforeach</select><button class="ap-btn primary" type="submit">{{ t('Filter','ফিল্টার') }}</button><a class="ap-btn" href="{{ route('business.admin.approval.pending-approvals.index',['business'=>$key]) }}">{{ t('Reset','রিসেট') }}</a></form>
-<div class="ap-table-scroll"><table class="ap-table"><thead><tr><th>#</th><th>{{ t('Workflow','ওয়ার্কফ্লো') }}</th><th>{{ t('Record','রেকর্ড') }}</th><th>{{ t('Requested by','আবেদনকারী') }}</th><th>{{ t('Step / Assigned to','ধাপ / দায়িত্বপ্রাপ্ত') }}</th><th>{{ t('Status','স্ট্যাটাস') }}</th><th>{{ t('Actions','অ্যাকশন') }}</th></tr></thead><tbody>
+<div class="ap-table-scroll"><table class="ap-table"><thead><tr><th>#</th><th>{{ t('Workflow','ওয়ার্কফ্লো') }}</th><th>{{ t('Record','রেকর্ড') }}</th><th>{{ t('Requested by','আবেদনকারী') }}</th><th>{{ t('Step / Assigned to','ধাপ / দায়িত্বপ্রাপ্ত') }}</th><th scope="col">{{ t('Approval Status','অনুমোদনের অবস্থা') }}</th><th data-admin-actions>{{ t('Actions','অ্যাকশন') }}</th></tr></thead><tbody>
 @forelse($records as $item)
     @php $action = $actions[$item->id] ?? ['review'=>false,'cancel'=>false,'approver'=>'—']; @endphp
     <tr data-audit-table="approval_requests" data-audit-id="{{ $item->id }}">
@@ -34,7 +34,7 @@
         @elseif($item->action_key)<strong>{{ $snapshots[$item->id]['number'] ?? ($item->subject_table.' #'.$item->subject_id) }}</strong><small>{{ $item->action_key }} · {{ $item->execution_status }}</small>@else<strong>{{ $item->subject_table }} #{{ $item->subject_id }}</strong>@endif</td>
         <td>{{ $item->requested_by ?: t('System','সিস্টেম') }}</td>
         <td><strong>{{ $item->current_step }} / {{ $action['step_count'] ?? $item->workflow?->steps?->count() ?? 1 }}</strong><small>{{ $action['approver'] }}</small>@if($item->step_due_at)<small>{{ t('Due','সময়সীমা') }}: {{ $item->step_due_at }} @if(now()->gt($item->step_due_at)) · {{ t('Overdue','বিলম্বিত') }} @endif</small>@endif</td>
-        <td><span class="ap-badge {{ strtolower($item->approval_status) }}">{{ $item->approval_status }}</span></td>
+        <td>@include('portals.partials.approval-status',['approvalRecord'=>$item])</td>
         <td>
             @if($action['review'] || $action['cancel'])
                 <button type="button" class="ap-btn primary" data-ap-open="ap-decision-{{ $item->id }}">{{ $action['review'] ? t('Review','যাচাই') : t('Cancel Request','আবেদন বাতিল') }}</button>

@@ -7,9 +7,9 @@
 @if(session('success'))<div class="ret-toast">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="ret-error">{{ $errors->first() }}</div>@endif
 <div class="listui-add"><button type="button" class="ret-btn" data-listui-open="listui-create">+ {{ t('Add Account','নতুন হিসাব যোগ') }}</button></div>
-<div class="listui-overlay" id="listui-create" data-listui-modal @if($errors->any()) data-listui-reopen="1" @endif hidden>
- <div class="listui-dialog" role="dialog" aria-modal="true" aria-labelledby="listui-create-title" tabindex="-1">
-  <div class="listui-dialog-head"><h2 id="listui-create-title">{{ t('Add Account','নতুন হিসাব যোগ') }}</h2><button type="button" class="listui-dialog-close" data-listui-close aria-label="{{ t('Close','বন্ধ') }}">×</button></div>
+<div class="cfg-modal listui-overlay" id="listui-create" data-listui-modal @if($errors->any()) data-listui-reopen="1" @endif hidden>
+ <div class="cfg-dialog listui-dialog" role="dialog" aria-modal="true" aria-labelledby="listui-create-title" tabindex="-1">
+  <div class="cfg-dialog-header listui-dialog-head"><h2 id="listui-create-title">{{ t('Add Account','নতুন হিসাব যোগ') }}</h2><button type="button" class="cfg-dialog-close listui-dialog-close" data-listui-close aria-label="{{ t('Close','বন্ধ') }}">×</button></div>
   <div class="listui-dialog-body"><form class="ret-card" method="POST" action="{{ route('business.admin.finance.chart-of-accounts.account-list.store') }}">@csrf<div class="ret-grid"><div class="ret-field"><label>{{ t('Account Code','হিসাব কোড') }}</label><input class="ret-input" name="code" placeholder="8100" required pattern="[0-9]{4,8}"></div><div class="ret-field"><label>{{ t('Account Name','হিসাবের নাম') }}</label><input class="ret-input" name="name" required></div><div class="ret-field"><label>{{ t('Bangla Name','বাংলা নাম') }}</label><input class="ret-input" name="name_bn"></div><div class="ret-field"><label>{{ t('Type','ধরন') }}</label><select class="ret-input" name="type">@foreach(['asset','liability','equity','income','expense'] as $t)<option value="{{ $t }}">{{ ucfirst($t) }}</option>@endforeach</select></div></div><button class="ret-btn" style="margin-top:14px">{{ t('Create Account','হিসাব খাত তৈরি') }}</button></form></div>
  </div>
 </div>

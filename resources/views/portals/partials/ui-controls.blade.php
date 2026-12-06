@@ -45,4 +45,6 @@
 })();
 </script>
 
+@unless($adminSearchSelect ?? false)
 <script defer src="{{ asset('assets/saas-inline-search-select-v4.js') }}?v=20261128"></script>
+@endunless

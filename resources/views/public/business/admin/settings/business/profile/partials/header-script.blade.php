@@ -89,8 +89,10 @@
         return response.json();
     }
     let loading = false;
+    let reloadRequested = false;
     async function loadNotifications() {
-        if (loading || !list) return;
+        if (!list) return;
+        if (loading) { reloadRequested = true; return; }
         loading = true;
         if (!list.children.length) empty(labels.loading);
         try {
@@ -103,7 +105,7 @@
                 const button = create('button', 'saas-notif-item' + (item.unread ? ' is-unread' : ''));
                 button.type = 'button';
                 const symbol = create('span', 'saas-notif-symbol');
-                symbol.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>';
+                symbol.textContent = String(item.module || 'NT').slice(0,2).toUpperCase(); symbol.style.fontWeight='800'; symbol.style.fontSize='12px';
                 const copy = create('span', 'saas-notif-copy');
                 copy.append(create('strong', '', item.title || @json(t('Notification', 'নোটিফিকেশন'))));
                 if (item.message) copy.append(create('p', '', item.message));
@@ -128,7 +130,7 @@
                 list.append(button);
             }
         } catch (_) { empty(labels.error); }
-        finally { loading = false; }
+        finally { loading = false; if (reloadRequested) { reloadRequested = false; loadNotifications(); } }
     }
     readAll?.addEventListener('click', async () => {
         readAll.disabled = true;
@@ -138,7 +140,9 @@
     });
     if (notificationButton) {
         loadNotifications();
-        setInterval(() => { if (!document.hidden) loadNotifications(); }, 60000);
+        setInterval(() => { if (!document.hidden) loadNotifications(); }, 30000);
+        document.addEventListener('erp:notifications-changed',loadNotifications);
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadNotifications();});
     }
 })();
 </script>

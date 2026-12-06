@@ -15,8 +15,8 @@ class EmployeeController extends Controller
     public function index(Request $r,Access $a,BranchAccess $branches,DocumentLocation $location,EmployeeService $service)
     {
         $ctx=$a->check($r,'hr','employees','employee-list');abort_unless($service->ready(),503,'Run HR branch migration.');$b=$ctx['business'];$actor=$ctx['user'];$branch=$location->selectedBranch($b,$actor);
-        $central=$branches->global($b,$actor);$q=$central?Employee::where('business_id',$b->id):$service->assigned($b,$branch);
-        $records=$q->orderBy('code')->paginate(20);$ids=$records->pluck('id')->all();
+        $central=$branches->global($b,$actor);$q=Employee::where('business_id',$b->id);if(!$central)$q->whereIn('id',$service->assigned($b,$branch)->select('id'));
+        $records=\App\Services\Public\Business\Admin\Shared\ListPage::page($q->orderBy('code'),$r,['code'=>'text','name'=>'text','designation'=>'text','approval_status'=>'text'],'Employees');$ids=$records->pluck('id')->all();
         $ctx+=['title'=>t('Employees','কর্মী'),'records'=>$records,'central'=>$central,'branchId'=>$branch,'permissions'=>$a->permissions($ctx,'hr','employees','employee-list'),'branches'=>$central?$branches->active($b)->orderBy('name')->get():$branches->allowed($b,$actor),'members'=>$central?BusinessUser::where('business_id',$b->id)->where('is_active',true)->where('approval_status','Approved')->orderBy('name')->get(['id','name']):collect(),'assignments'=>$central?DB::table('hr_employee_branches')->where('business_id',$b->id)->whereIn('employee_id',$ids)->get()->groupBy('employee_id'):collect(),'pending'=>$central?DB::table('hr_employee_requests')->where('business_id',$b->id)->whereIn('pending_key',$ids)->pluck('id','employee_id'):collect(),'versions'=>$central?$records->getCollection()->mapWithKeys(fn($e)=>[$e->id=>$service->version($b,(int)$e->id)]):collect()];
         return view('public.business.admin.hr.employees.employee-list.index',$ctx);
     }

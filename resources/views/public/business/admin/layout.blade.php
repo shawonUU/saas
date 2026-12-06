@@ -12,7 +12,7 @@
 
     @php
         $routeBusiness = request()->route('business');
-        $business = $currentBusiness ?? $business ?? $shop ?? request()->attributes->get('business');
+        $business = request()->attributes->get('current_business') ?? $currentBusiness ?? $business ?? $shop ?? request()->attributes->get('business');
         $business = is_object($business) ? $business : null;
         $storeCode = is_object($routeBusiness) ? (data_get($routeBusiness,'slug') ?? data_get($routeBusiness,'code')) : $routeBusiness;
         $storeCode = $storeCode ?: (data_get($business,'slug') ?? data_get($business,'code'));
@@ -400,10 +400,12 @@
         @media(max-width:700px){.nav-inner{width:calc(100% - 24px);gap:10px}.site-header{height:68px}.brand-logo{height:36px;width:36px}.brand-name{max-width:130px;font-size:14px}.brand-subtitle,.admin-name,.admin-role,.nav-actions .mobile-dashboard{display:none}.admin-profile{padding-left:0;border-left:0}.nav-actions{gap:6px}.language-btn{padding:8px}.admin-logout{padding:8px}.admin-main{min-height:calc(100vh - 68px)}}
     </style>
 
-    @include('portals.partials.theme-styles')
+    @include('portals.partials.theme-styles',['adminSearchSelect'=>true])
     @include('public.business.admin.settings.business.profile.partials.header-styles')
     @stack('styles')
     @include('portals.partials.ui-foundation')
+@include('portals.partials.admin-list-polish')
+    @include('portals.partials.admin-interaction-styles')
 </head>
 
 <body>
@@ -429,8 +431,14 @@
 <main class="admin-main">@yield('content')</main>
 @include('public.business.admin.settings.audit.activity-logs.partials.widget')
 
-@include('portals.partials.ui-controls')
+@include('portals.partials.ui-controls',['adminSearchSelect'=>true])
+@include('portals.partials.admin-interaction-script')
+@if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
+<script src="{{ asset('js/pusher.min.js') }}"></script>
+@endif
 @include('public.business.admin.settings.business.profile.partials.header-script')
+<script src="{{ asset('js/business-notification-channels.js') }}"></script>
+<script src="{{ asset('js/business-mobile-notifications.js') }}"></script>
 @stack('scripts')
 
 </body>

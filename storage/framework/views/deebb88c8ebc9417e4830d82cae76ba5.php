@@ -1,0 +1,1 @@
+<a class="ret-btn alt" href="<?php echo e(route('business.admin.purchase.purchase-orders.show',['record'=>$record->id])); ?>"><?php echo e(t('Open','খুলুন')); ?></a><?php /**PATH C:\laragon\www\saas-backend\resources\views/public/business/admin/purchase/purchase-orders/partials/row-actions.blade.php ENDPATH**/ ?>

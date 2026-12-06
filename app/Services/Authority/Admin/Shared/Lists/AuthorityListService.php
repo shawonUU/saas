@@ -10,6 +10,8 @@ class AuthorityListService
     // Explicit, controller-supplied allowlists: never use a request value as a SQL column.
     public function filter(Builder $query, Request $request, array $rules): void
     {
+        if (!isset($rules['approval_status']) && !isset($rules['approval']) && \App\Services\Public\Business\Admin\Shared\ListApprovalColumn::available($query)) $rules['approval_status']=['exact','approval_status'];
+        $request->attributes->set('authority_list_approval_filter',isset($rules['approval_status']));
         $values = $request->query('f', []);
         if (!is_array($values)) return;
         foreach ($rules as $key => $rule) {
@@ -73,6 +75,7 @@ class AuthorityListService
     {
         $format = (string) $request->query('export','');
         if (!in_array($format, ['excel','pdf'], true)) return null;
+        if (!isset($columns['approval_status']) && \App\Services\Public\Business\Admin\Shared\ListApprovalColumn::available($query)) $columns['approval_status']=['label'=>'Approval Status','label_bn'=>'অনুমোদনের অবস্থা'];
         return app(ListExportService::class)->download($query, $columns, $title, $format);
     }
 }

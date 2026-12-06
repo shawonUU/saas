@@ -52,3 +52,19 @@ Artisan::command('business:employee {businessCode}', function () {
 require_once __DIR__.'/Public/Business/Admin/Configurations/Products/DemoData/commands.php';
 
 \Illuminate\Support\Facades\Schedule::command('approval:notify-overdue')->everyFifteenMinutes()->withoutOverlapping();
+
+// One-shot recovery when a dedicated notification worker is not running. Claims are atomic.
+if(config('business_notifications.dispatch_schedule_fallback',true))\Illuminate\Support\Facades\Schedule::command('notifications:dispatch')->everyMinute()->withoutOverlapping();
+\Illuminate\Support\Facades\Schedule::command('notifications:platform')->everyMinute()->withoutOverlapping(30);
+\Illuminate\Support\Facades\Schedule::command('notifications:customers')->everyMinute()->withoutOverlapping(30);
+\Illuminate\Support\Facades\Schedule::command('notifications:automate')->everyMinute()->withoutOverlapping(30);
+\Illuminate\Support\Facades\Schedule::command('notifications:maintain --provider')->everyFiveMinutes()->withoutOverlapping(30);
+\Illuminate\Support\Facades\Schedule::command('notifications:maintain --retention')->dailyAt('03:30')->withoutOverlapping(60);
+
+Artisan::command('notifications:vapid',function(){
+    if(!class_exists(\Minishlink\WebPush\VAPID::class)){$this->error('Install minishlink/web-push first.');return 1;}
+    if(config('business_notifications.web_push.public_key')||config('business_notifications.web_push.private_key')){$this->error('VAPID keys are already configured. Do not rotate them without planning subscription renewal.');return 1;}
+    $keys=\Minishlink\WebPush\VAPID::createVapidKeys();
+    $this->line('Copy these newly generated keys into your local .env. Never share the private key.');
+    $this->line('VAPID_PUBLIC_KEY='.$keys['publicKey']);$this->line('VAPID_PRIVATE_KEY='.$keys['privateKey']);return 0;
+})->purpose('Generate new Web Push VAPID keys locally; never overwrite existing keys');

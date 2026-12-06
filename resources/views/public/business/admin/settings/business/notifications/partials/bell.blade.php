@@ -10,6 +10,6 @@
         <div class="saas-notif-list" id="saas-notif-list" aria-live="polite">
             <div class="saas-notif-empty">{{ t('Loading notifications…', 'নোটিফিকেশন লোড হচ্ছে…') }}</div>
         </div>
-        <div class="saas-notif-foot">{{ t('Only notifications for this account appear here.', 'শুধু এই অ্যাকাউন্টের নোটিফিকেশন এখানে দেখা যাবে।') }}</div>
+        <div class="saas-notif-foot"><a style="font-size:12px;font-weight:700;color:var(--primary)" href="{{ route('business.admin.settings.business.notifications.index',['business'=>$storeCode]) }}">{{ t('View all notifications','সব নোটিফিকেশন দেখুন') }}</a></div>
     </section>
 </div>

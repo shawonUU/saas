@@ -10,7 +10,7 @@
         <div class="saas-notif-list" id="saas-notif-list" aria-live="polite">
             <div class="saas-notif-empty"><?php echo e(t('Loading notifications…', 'নোটিফিকেশন লোড হচ্ছে…')); ?></div>
         </div>
-        <div class="saas-notif-foot"><?php echo e(t('Only notifications for this account appear here.', 'শুধু এই অ্যাকাউন্টের নোটিফিকেশন এখানে দেখা যাবে।')); ?></div>
+        <div class="saas-notif-foot"><a style="font-size:12px;font-weight:700;color:var(--primary)" href="<?php echo e(route('business.admin.settings.business.notifications.index',['business'=>$storeCode])); ?>"><?php echo e(t('View all notifications','সব নোটিফিকেশন দেখুন')); ?></a></div>
     </section>
 </div>
 <?php /**PATH C:\laragon\www\saas-backend\resources\views/public/business/admin/settings/business/notifications/partials/bell.blade.php ENDPATH**/ ?>

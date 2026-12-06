@@ -9,11 +9,13 @@ class Lists
 {
     public static function page($query, Request $request, array $columns, array $expressions = [])
     {
+        $columns=ListApprovalColumn::extend($query,$columns);
+        $request->attributes->set('list_approval_filter',array_key_exists('approval_status',$columns));
         $search = trim(mb_substr((string) $request->query('q', ''), 0, 100));
         if ($search !== '') {
             $query->where(function ($q) use ($columns, $search) {
                 foreach ($columns as $column => $type) {
-                    if ($type === 'text') {
+                    if ($type === 'text' && $column !== 'approval_status') {
                         $q->orWhere($column, 'like', '%'.$search.'%');
                     }
                 }
@@ -26,7 +28,9 @@ class Lists
                 if (! is_scalar($value) || trim((string) $value) === '') {
                     continue;
                 }$value = mb_substr((string) $value, 0, 100);
-                if ($type === 'date' && preg_match('/^\d{4}-\d\d-\d\d$/', $value)) {
+                if ($column === 'approval_status') {
+                    if (in_array($value,['Approved','Pending','Rejected','Cancelled'],true)) $query->where($column,$value);
+                } elseif ($type === 'date' && preg_match('/^\d{4}-\d\d-\d\d$/', $value)) {
                     $query->whereDate($expressions[$column] ?? $column, $value);
                 } elseif ($type === 'number' && is_numeric($value)) {
                     $query->where($column, $value);

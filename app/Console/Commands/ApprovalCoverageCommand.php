@@ -19,7 +19,7 @@ class ApprovalCoverageCommand extends Command
             $name=(string)$route->getName();
             if (!str_starts_with($name,'business.admin.') || str_starts_with($name,'business.admin.approval.')) continue;
             foreach (array_intersect($route->methods(), ['POST','PUT','PATCH','DELETE']) as $method) {
-                if($name==='business.admin.branch-context.switch'){$excluded[]=$method.' '.$name;continue;}
+                if($name==='business.admin.branch-context.switch'||in_array($name,\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::personalWrites(),true)){$excluded[]=$method.' '.$name;continue;}
                 $action=$resolver->action($name, $method);
                 if ($action===null) { $excluded[]=$method.' '.$name; continue; }
                 $request=Request::create('http://localhost/dashboard',$method);

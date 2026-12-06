@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 
 $domain = config('saas.domain');
 
+Route::domain($domain)->post('/notifications/twilio/opt-out', \App\Http\Controllers\Authority\Admin\PlatformSettings\Notifications\ProviderOptOutController::class)->name('notifications.twilio.opt-out');
+
 require __DIR__.'/Authority/Auth/auth.php';
 require __DIR__.'/Authority/Admin/admin.php';
 require __DIR__.'/Public/public.php';

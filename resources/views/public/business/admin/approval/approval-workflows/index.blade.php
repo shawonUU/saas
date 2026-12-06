@@ -26,7 +26,7 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
     <div class="ap-notice"><strong>{{ t('Rule priority: Action → Child → Menu → Module.','নিয়মের অগ্রাধিকার: চাইল্ড → মেনু → মডিউল।') }}</strong> {{ t('A matching active rule queues a change. Business effects run only when the final assigned user approves. For legacy master-data requests, the source row stays inactive until approval.','সক্রিয় নিয়ম থাকলে পরিবর্তন অপেক্ষায় থাকবে। শেষ ইউজার অনুমোদন দেওয়ার পরেই হিসাব/স্টক বা অন্যান্য প্রভাব কার্যকর হবে। পুরোনো master-data approval-এ রেকর্ড অনুমোদন না হওয়া পর্যন্ত inactive থাকবে।') }}</div>
     <div class="ap-card">
         <div class="ap-toolbar"><strong style="margin-right:auto">{{ t('Configured workflows','কনফিগার করা নিয়ম') }}</strong><span class="ap-badge">{{ $records->total() }} {{ t('workflows','ওয়ার্কফ্লো') }}</span></div>
-        <div class="ap-table-scroll"><table class="ap-table"><thead><tr><th>#</th><th>{{ t('Workflow / Scope','ওয়ার্কফ্লো / স্কোপ') }}</th><th>{{ t('Approval chain','অনুমোদনকারী') }}</th><th>{{ t('Status','অবস্থা') }}</th><th>{{ t('Action','অ্যাকশন') }}</th></tr></thead><tbody>
+        <div class="ap-table-scroll"><table class="ap-table"><thead><tr><th>#</th><th>{{ t('Workflow / Scope','ওয়ার্কফ্লো / স্কোপ') }}</th><th>{{ t('Approval chain','অনুমোদনকারী') }}</th><th>{{ t('Status','অবস্থা') }}</th><th scope="col">{{ t('Approval Status','অনুমোদনের অবস্থা') }}</th><th data-admin-actions>{{ t('Action','অ্যাকশন') }}</th></tr></thead><tbody>
             @forelse($records as $entry)
                 <tr data-audit-table="approval_workflows" data-audit-id="{{ $entry->id }}">
                     <td>{{ $entry->id }}</td>
@@ -36,10 +36,10 @@ $scopeLabels=['module'=>t('Choose module','মডিউল নির্বাচ
                     <details><summary>{{ t('Version history','সংস্করণ ইতিহাস') }}</summary>@foreach($versions->get($entry->id,collect()) as $version)@php $v=json_decode($version->snapshot,true)?:[]; @endphp<small>v{{ $version->version_no }} · {{ $version->created_at }} · {{ $v['workflow']['name']??'' }} · {{ implode(' → ',array_map(fn($x)=>$x['user_id']??'Role',$v['steps']??[])) }}</small>@endforeach</details></td>
                     <td><span class="ap-badge">{{ $entry->steps->count() }} {{ t('steps','ধাপ') }}</span><small class="ap-chain-summary">@foreach($entry->steps as $step){{ $step->approverUser?->name ?? t('Legacy step','পুরোনো ধাপ') }}@unless($loop->last) → @endunless @endforeach</small>@if($entry->pending_requests_count)<small>{{ $entry->pending_requests_count }} {{ t('pending','পেন্ডিং') }}</small>@endif</td>
                     <td><span class="ap-badge {{ $entry->is_enabled ? 'approved' : 'cancelled' }}">{{ $entry->is_enabled ? t('Enabled','চালু') : t('Disabled','বন্ধ') }}</span></td>
-                    <td>@if($permissions['update'])<button class="ap-btn" type="button" data-ap-open="ap-edit-{{ $entry->id }}">{{ t('Edit','পরিবর্তন') }}</button>@else — @endif</td>
+                    <td>@include('portals.partials.approval-status',['approvalRecord'=>$entry])</td><td>@if($permissions['update'])<button class="ap-btn" type="button" data-ap-open="ap-edit-{{ $entry->id }}">{{ t('Edit','পরিবর্তন') }}</button>@else — @endif</td>
                 </tr>
             @empty
-                <tr><td colspan="5">{{ t('No workflow yet. Without an enabled rule, changes work as before and new data is Approved by default.','কোনো ওয়ার্কফ্লো নেই। নিয়ম চালু না থাকলে আগের মতো কাজ হবে এবং নতুন তথ্য Approved হবে।') }}</td></tr>
+                <tr><td colspan="6">{{ t('No workflow yet. Without an enabled rule, changes work as before and new data is Approved by default.','কোনো ওয়ার্কফ্লো নেই। নিয়ম চালু না থাকলে আগের মতো কাজ হবে এবং নতুন তথ্য Approved হবে।') }}</td></tr>
             @endforelse
         </tbody></table></div>
         <div class="ap-pagination"><span>{{ $records->firstItem() ?? 0 }}–{{ $records->lastItem() ?? 0 }} / {{ $records->total() }}</span>{{ $records->onEachSide(1)->links() }}</div>

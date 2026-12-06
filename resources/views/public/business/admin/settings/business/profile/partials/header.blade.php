@@ -18,7 +18,19 @@
         </a>
         <div class="saas-header-actions" id="saas-header-actions"
              data-notification-url="{{ route('business.admin.settings.business.notifications.latest', ['business'=>$storeCode]) }}"
-             data-notification-read-all="{{ route('business.admin.settings.business.notifications.read-all', ['business'=>$storeCode]) }}">
+             data-notification-read-all="{{ route('business.admin.settings.business.notifications.read-all', ['business'=>$storeCode]) }}"
+             @if($adminUser && $business && \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
+             data-pusher-key="{{ config('business_notifications.pusher.key') }}"
+             data-pusher-cluster="{{ config('business_notifications.pusher.cluster') }}"
+             data-pusher-channel="{{ \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::channel($business,$adminUser) }}"
+             data-pusher-auth="{{ route('business.admin.settings.business.notifications.pusher-auth',['business'=>$storeCode]) }}"
+             @endif
+             @if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pushReady())
+             data-vapid-key="{{ config('business_notifications.web_push.public_key') }}"
+             data-push-subscribe="{{ route('business.admin.settings.business.notifications.push-subscribe',['business'=>$storeCode]) }}"
+             data-push-unsubscribe="{{ route('business.admin.settings.business.notifications.push-unsubscribe',['business'=>$storeCode]) }}"
+             data-push-refresh="{{ route('business.admin.settings.business.notifications.push-refresh',['business'=>$storeCode]) }}"
+             @endif>
             @php($locationOptions=request()->attributes->get('available_branches',collect()))
             @if($locationOptions->count()>1)
                 <form method="POST" action="{{ route('business.admin.branch-context.switch',['business'=>$storeCode]) }}" style="display:flex;align-items:center;gap:6px;min-width:0">@csrf

@@ -22,7 +22,7 @@ class WarehouseController extends Controller
     public function index(Request $r,Access $a,BranchAccess $branches,MasterDataApprovalService $master)
     {
         $v=$this->context($r,$a);$b=$v['business'];app(Inventory::class)->main($b);
-        $v['title']=t('Warehouses','গুদামসমূহ');$v['records']=Warehouse::where('business_id',$b->id)->whereNull('deleted_at')->with('branch')->orderBy('branch_id')->orderBy('id')->paginate(20);
+        $v['title']=t('Warehouses','গুদামসমূহ');$v['records']=\App\Services\Public\Business\Admin\Shared\ListPage::page(Warehouse::where('business_id',$b->id)->whereNull('deleted_at')->with('branch')->orderBy('branch_id')->orderBy('id'),$r,['code'=>'text','name'=>'text','branch_id'=>'number','approval_status'=>'text'],'Warehouses');
         $v['branches']=$branches->active($b)->orderByDesc('is_default')->orderBy('name')->get();$v['pending']=$master->pendingChanges($b,'warehouse',$v['records']->pluck('id')->all());
         return view('public.business.admin.configurations.warehouse.index',$v);
     }

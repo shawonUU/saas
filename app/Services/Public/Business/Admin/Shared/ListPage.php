@@ -9,13 +9,16 @@ class ListPage
 {
     public static function page(Builder $query, Request $request, array $columns, string $title, int $default=15)
     {
+        $columns=ListApprovalColumn::extend($query,$columns);
+        $request->attributes->set('list_approval_filter',array_key_exists('approval_status',$columns));
         $filters=$request->query('f',[]);
         if(is_array($filters)) foreach($columns as $field=>$type) {
             $value=$filters[$field]??null;
             if(!is_scalar($value)) continue;
             $value=trim(mb_substr((string)$value,0,100));
             if($value==='')continue;
-            if($type==='number' && is_numeric($value))$query->where($field,$value);
+            if($field==='approval_status'){if(in_array($value,['Approved','Pending','Rejected','Cancelled'],true))$query->where($field,$value);}
+            elseif($type==='number' && is_numeric($value))$query->where($field,$value);
             elseif($type==='date' && preg_match('/^\d{4}-\d{2}-\d{2}$/',$value))$query->whereDate($field,$value);
             elseif($type==='text')$query->where($field,'like','%'.$value.'%');
         }

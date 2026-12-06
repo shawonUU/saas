@@ -26,14 +26,16 @@
         button,input,select,textarea{font:inherit}
         button{touch-action:manipulation}
     </style>
-    @include('portals.partials.theme-styles')
+    @include('portals.partials.theme-styles',['adminSearchSelect'=>true])
     @include('portals.partials.ui-foundation')
     @include('public.business.admin.sales.restaurant-pos.styles')
     @stack('styles')
+    @include('portals.partials.admin-interaction-styles')
 </head>
 <body class="restaurant-pos-page">
     @yield('content')
-    @include('portals.partials.ui-controls')
+    @include('portals.partials.ui-controls',['adminSearchSelect'=>true])
+    @include('portals.partials.admin-interaction-script')
     @stack('scripts')
 </body>
 </html>

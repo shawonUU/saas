@@ -25,6 +25,7 @@ class ListExportService
 
     private function label(mixed $meta, string $fallback): string
     {
+        if ($fallback==='approval_status') return t('Approval Status','অনুমোদনের অবস্থা');
         return is_array($meta) ? t($meta['label'] ?? $fallback, $meta['label_bn'] ?? ($meta['label'] ?? $fallback)) : ucwords(str_replace('_', ' ', $fallback));
     }
 

@@ -7,7 +7,7 @@
 @section('content')
 <div class="ec-account"><div class="ec-hero"><h1>@yield('account_heading')</h1><p>{{ t('Your personal shopping space','আপনার ব্যক্তিগত কেনাকাটার জায়গা') }} · {{ t($customer->name,$customer->name_bn ?? $customer->name) }}</p></div>
 <div class="ec-grid"><nav class="ec-nav" aria-label="{{ t('My account','আমার অ্যাকাউন্ট') }}">
-@foreach(['dashboard'=>['Overview','ওভারভিউ'],'orders'=>['My orders','আমার অর্ডার'],'returns'=>['Returns','রিটার্ন'],'profile'=>['My profile','আমার প্রোফাইল'],'addresses'=>['Address book','ঠিকানা তালিকা'],'wishlist'=>['Wishlist','পছন্দের পণ্য']] as $key=>$label)<a class="{{ request()->routeIs('business.customer.'.$key,'business.customer.'.$key.'.*')?'active':'' }}" href="{{ route('business.customer.'.$key) }}">{{ t(...$label) }}</a>@endforeach
+@foreach(['dashboard'=>['Overview','ওভারভিউ'],'orders'=>['My orders','আমার অর্ডার'],'notifications'=>['Notifications','নোটিফিকেশন'],'returns'=>['Returns','রিটার্ন'],'profile'=>['My profile','আমার প্রোফাইল'],'addresses'=>['Address book','ঠিকানা তালিকা'],'wishlist'=>['Wishlist','পছন্দের পণ্য']] as $key=>$label)<a class="{{ request()->routeIs('business.customer.'.$key,'business.customer.'.$key.'.*')?'active':'' }}" href="{{ route('business.customer.'.$key) }}">{{ t(...$label) }}</a>@endforeach
 <form action="{{ route('business.customer.logout') }}" method="post">@csrf<button type="submit">{{ t('Sign out','লগ আউট') }}</button></form></nav>
 <section class="ec-main">@if(session('success'))<div class="ec-alert" role="status">{{ session('success') }}</div>@endif @if($errors->any())<div class="ec-alert ec-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif @yield('account_content')</section></div></div>
 @endsection

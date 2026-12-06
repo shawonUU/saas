@@ -58,8 +58,9 @@ class AuthorityAdminAccessTest extends TestCase
     }
     public function test_business_navigation_table_is_not_reused(): void
     {
+        $before=AuthorityModule::count();
         $this->nav();
-        $this->assertDatabaseCount('authority_modules',1);
+        $this->assertDatabaseCount('authority_modules',$before+1);
         $this->assertDatabaseCount('modules',0);
     }
 }

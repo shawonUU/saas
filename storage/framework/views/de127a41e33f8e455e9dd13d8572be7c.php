@@ -1,0 +1,5 @@
+<select class="cfg-input" form="<?php echo e($filterForm); ?>" name="f[approval_status]" aria-label="<?php echo e(t('Approval Status','অনুমোদনের অবস্থা')); ?>">
+ <option value=""><?php echo e(t('All','সব')); ?></option>
+ <?php $__currentLoopData = ['Pending'=>t('Pending','অপেক্ষমাণ'),'Approved'=>t('Approved','অনুমোদিত'),'Rejected'=>t('Rejected','প্রত্যাখ্যাত'),'Cancelled'=>t('Cancelled','বাতিল')]; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $value=>$caption): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($value); ?>" <?php if(request('f.approval_status')===$value): echo 'selected'; endif; ?>><?php echo e($caption); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+</select>
+<?php /**PATH C:\laragon\www\saas-backend\resources\views/public/business/admin/shared/list-ui/approval-filter.blade.php ENDPATH**/ ?>

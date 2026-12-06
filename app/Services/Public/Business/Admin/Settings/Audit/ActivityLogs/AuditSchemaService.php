@@ -14,6 +14,11 @@ class AuditSchemaService
         'audit_logs', 'migrations', 'cache', 'cache_locks', 'jobs', 'failed_jobs',
         'job_batches', 'sessions', 'saas_sessions', 'authority_sessions',
         'business_sessions', 'customer_sessions', 'notifications',
+        // Notification transport secrets, subscriptions, and transient delivery state are not business documents.
+        'business_push_subscriptions','business_notification_preferences','business_notification_deliveries',
+        'customer_order_notifications','customer_notification_scan','notification_phone_suppressions','notification_phone_stop_receipts',
+        'authority_notification_reads','authority_notification_states','authority_notification_scan','authority_notification_events',
+        'business_notification_operations','business_notification_scan_state','business_mobile_push_devices','business_notification_phones','business_notification_phone_consents','business_notification_phone_budgets','business_notification_event_mutes','business_notification_health','business_notification_automation',
         'password_reset_tokens', 'business_password_reset_tokens',
         'customer_password_reset_tokens', 'saas_password_reset_tokens',
         'authority_password_reset_tokens',

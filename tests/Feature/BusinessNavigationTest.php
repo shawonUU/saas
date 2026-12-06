@@ -290,4 +290,23 @@ class BusinessNavigationTest extends TestCase
         $this->assertDatabaseMissing('subscription_plan_modules', ['business_category_id' => $second->id, 'module_id' => $module->id]);
         $this->assertDatabaseMissing('business_category_modules', ['business_category_id' => $second->id, 'module_id' => $module->id]);
     }
+    public function test_sidebar_uses_authenticated_tenant_navigation_not_controller_data(): void
+    {
+        extract($this->setupBusiness());
+        $this->actingAs($admin, 'business_admin');
+        request()->attributes->set('current_business', $business);
+        $html = view('public.business.admin.sidebar', ['modules' => collect(), 'user' => null])->render();
+        $this->assertStringContainsString('ws-sidebar-navigation', $html);
+        $this->assertStringContainsString('Product List', $html);
+        $this->assertStringContainsString('Product List', view('portals.partials.admin-sidebar', ['modules' => collect()])->render());
+        BusinessChildMenu::where('business_id', $business->id)->where('child_menu_id', $child->id)->update(['source' => 'Override', 'is_enabled' => false]);
+        $this->assertStringNotContainsString('Product List', view('public.business.admin.sidebar')->render());
+    }
+
+    public function test_placeholder_feature_renders_shared_sidebar_and_active_child(): void
+    {
+        extract($this->setupBusiness());
+        $this->actingAs($admin, 'business_admin')->get('http://admin.shopa.saas.test/'.$module->slug.'/'.$menu->slug.'/'.$child->slug)
+            ->assertOk()->assertSee('ws-sidebar-navigation')->assertSee('Product List')->assertSee('aria-current="page"', false);
+    }
 }

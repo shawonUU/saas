@@ -20,3 +20,5 @@ Route::get('/account/orders/{order}/receipt',[OrdersController::class,'receipt']
 
 Route::post('/account/orders/{order}/cancel-request',[OrdersController::class,'cancelRequest'])->whereNumber('order')->middleware('throttle:5,1')->name('orders.cancel-request');
 Route::get('/account/orders/{order}/buy-again',[OrdersController::class,'buyAgain'])->whereNumber('order')->name('orders.buy-again');
+
+require __DIR__.'/Notifications/routes.php';

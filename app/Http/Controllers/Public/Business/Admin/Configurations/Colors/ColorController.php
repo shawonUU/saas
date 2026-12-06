@@ -79,7 +79,7 @@ class ColorController extends Controller
         $fields = self::FIELDS;
         $columns = ['id' => ['label' => 'ID', 'label_bn' => 'আইডি', 'type' => 'integer'],
             'code' => ['label' => 'Code', 'label_bn' => 'কোড', 'type' => 'text']]
-            + $fields + ['is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'], 'approval_status' => ['label'=>'Approval','label_bn'=>'অনুমোদন','type'=>'select','options'=>['Pending'=>'Pending','Approved'=>'Approved','Rejected'=>'Rejected','Cancelled'=>'Cancelled'],'options_bn'=>['Pending'=>'অপেক্ষমাণ','Approved'=>'অনুমোদিত','Rejected'=>'প্রত্যাখ্যাত','Cancelled'=>'বাতিল']],
+            + $fields + ['is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'], 'approval_status' => ['label'=>'Approval Status','label_bn'=>'অনুমোদনের অবস্থা','type'=>'select','options'=>['Pending'=>'Pending','Approved'=>'Approved','Rejected'=>'Rejected','Cancelled'=>'Cancelled'],'options_bn'=>['Pending'=>'অপেক্ষমাণ','Approved'=>'অনুমোদিত','Rejected'=>'প্রত্যাখ্যাত','Cancelled'=>'বাতিল']],
                 'created_at' => ['label' => 'Created', 'label_bn' => 'তৈরির তারিখ', 'type' => 'date'],
                 'updated_at' => ['label' => 'Updated', 'label_bn' => 'সংশোধনের তারিখ', 'type' => 'date']];
         $query = Color::query()->where('business_id', $tenant->id);

@@ -73,7 +73,7 @@
                                 </a>
                             </th>
                         @endforeach
-                        <th>{{ t('Actions','অ্যাকশন') }}</th>
+                        <th data-admin-actions>{{ t('Actions','অ্যাকশন') }}</th>
                     </tr>
 
                     <tr class="cfg-filter-row" id="cfg-filter-row">
@@ -136,7 +136,9 @@
                         <tr data-audit-table="{{ $record->getTable() }}" data-audit-id="{{ $record->id }}">
                             @foreach($columns as $column=>$meta)
                                 <td title="{{ $record->getAttribute($column) }}">
-                                    @if($column==='code')
+                                    @if($column==='approval_status')
+                                            @include('portals.partials.approval-status',['approvalRecord'=>$record])
+                                        @elseif($column==='code')
                                         <span class="cfg-code">{{ $record->code }}</span>
                                     @elseif($column==='is_active')
                                         <span class="cfg-status {{ $record->is_active?'':'off' }}">

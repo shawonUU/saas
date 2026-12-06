@@ -5,6 +5,7 @@ use App\Models\Business;
 use App\Models\BusinessUser;
 use App\Models\Public\Business\Admin\Approval\PendingApprovals\ApprovalRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /** Local in-app events; no external delivery or automatic financial execution. */
 final class ApprovalHistory
@@ -21,7 +22,9 @@ final class ApprovalHistory
     public function event(ApprovalRequest $r,int $recipient,string $type,string $suffix=''): void
     {
         if($recipient<1||!BusinessUser::where('business_id',$r->business_id)->whereKey($recipient)->exists())return;
-        DB::table('approval_events')->insertOrIgnore(['business_id'=>$r->business_id,'approval_request_id'=>$r->id,'recipient_id'=>$recipient,'event_type'=>$type,'event_key'=>hash('sha256',implode(':',[$r->id,$r->current_step,$recipient,$type,$suffix])),'step_order'=>$r->current_step,'created_at'=>now(),'updated_at'=>now()]);
+        $row=['business_id'=>$r->business_id,'approval_request_id'=>$r->id,'recipient_id'=>$recipient,'event_type'=>$type,'event_key'=>hash('sha256',implode(':',[$r->id,$r->current_step,$recipient,$type,$suffix])),'step_order'=>$r->current_step,'created_at'=>now(),'updated_at'=>now()];
+        if(Schema::hasColumn('approval_events','notification_delivery_requested'))$row['notification_delivery_requested']=true;
+        DB::table('approval_events')->insertOrIgnore($row);
     }
     public function assign(ApprovalRequest $r,int $assignee,string $suffix=''): void
     {

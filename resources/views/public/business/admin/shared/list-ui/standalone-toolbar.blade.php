@@ -1,7 +1,8 @@
 @php
  $listuiExcludeParams = array_merge(['per_page','page','export','f'], $excludeParams ?? []);
- $listuiPerPage=(int)request('per_page',15);
- if(!in_array($listuiPerPage,[10,15,25,50,100],true))$listuiPerPage=15;
+ $listuiDefaultPerPage=$defaultPerPage??15;
+ $listuiPerPage=(int)request('per_page',$listuiDefaultPerPage);
+ if(!in_array($listuiPerPage,[10,15,25,50,100],true))$listuiPerPage=$listuiDefaultPerPage;
 @endphp
 <div class="listui-standalone" data-listui-root>
  <form method="GET" id="listui-standard-form" class="cfg-toolbar cfg-customers-toolbar listui-toolbar" data-listui-form data-listui-filter-target="listui-extra-filter">

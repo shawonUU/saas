@@ -5,7 +5,7 @@
  document.addEventListener('DOMContentLoaded',()=>{
   // Reuse Customers header layout; the create control belongs beside the page title.
   document.querySelectorAll('.listui-page').forEach(page=>{
-   const heading=page.querySelector('.cfg-heading');
+   const heading=page.querySelector('.cfg-heading,.ret-title');
    if(!heading)return;
    page.querySelectorAll('.listui-add').forEach(add=>{
     if(!heading.contains(add) && !add.closest('[data-listui-modal]')) heading.appendChild(add);
@@ -58,9 +58,10 @@
   document.querySelectorAll('[data-listui-form]').forEach(form=>{
    const root=form.closest('[data-listui-root]') || form.parentElement;
    const row=(root && root.querySelector('tr[data-listui-filter-row]')) || null;
-   const rows=[...new Set([row,document.getElementById('listui-colfilters')].filter(Boolean))];
+   const standardRow=form.id==='listui-standard-form'?document.getElementById('listui-colfilters'):null;
+   const rows=[...new Set([row,standardRow].filter(Boolean))];
    const toggle=form.querySelector('[data-listui-toggle]');
-   const key='list-ui-filter:'+location.pathname;
+   const key='list-ui-filter:'+location.pathname+':'+form.id;
    let visible=true;
    try{visible=localStorage.getItem(key)!=='hidden';}catch(e){}
    const update=()=>{
@@ -71,26 +72,45 @@
    toggle?.addEventListener('click',()=>{visible=!visible;try{localStorage.setItem(key,visible?'shown':'hidden');}catch(e){}update();});
    form.querySelectorAll('[data-listui-export]').forEach(link=>link.addEventListener('click',()=>{
     const params=new URLSearchParams(location.search);
+    // Remove stale filters before adding the current form, including form-associated table inputs.
+    for(const key of [...params.keys()])if(key.startsWith('f['))params.delete(key);
     const current=new FormData(form);const names=[...new Set([...current.keys()])];
     names.forEach(k=>{params.delete(k);current.getAll(k).forEach(v=>params.append(k,v));});
-    // Column filter inputs live in the table but belong to this form by HTML form ID.
-    const existingFields=new URLSearchParams(location.search);for(const key of [...existingFields.keys()])if(key.startsWith('f['))params.delete(key);
     params.delete('page');params.set('export',link.dataset.listuiExport);
     link.href=location.pathname+'?'+params.toString();
    }));
   });
   let active=null,prior=null,overflow='';
-  const close=()=>{if(!active)return;active.hidden=true;document.body.style.overflow=overflow;active=null;prior?.focus?.();};
-  document.querySelectorAll('[data-listui-open]').forEach(trigger=>trigger.addEventListener('click',()=>{
-   const target=document.getElementById(trigger.dataset.listuiOpen);if(!target)return;
-   close();prior=document.activeElement;overflow=document.body.style.overflow;
+  const storageKey='listui-last-modal:'+location.pathname;
+  const close=()=>{if(!active)return;active.hidden=true;document.body.style.overflow=overflow;active=null;if(prior?.isConnected)prior.focus?.();};
+  const open=(target,trigger)=>{
+   if(!target?.matches('[data-listui-modal]'))return;
+   close();prior=trigger||document.activeElement;overflow=document.body.style.overflow;
    if(target.parentElement!==document.body)document.body.appendChild(target);
    target.hidden=false;document.body.style.overflow='hidden';active=target;
-   target.querySelector('input:not([type="hidden"]),button,select')?.focus?.();
+   const body=target.querySelector('.listui-dialog-body');if(body)body.scrollTop=0;
    window.NexaSearchSelect?.refresh?.(target);
-  }));
+   const first=target.querySelector('.listui-dialog-body input:not([type="hidden"]):not([disabled]),.listui-dialog-body select:not([disabled]),.listui-dialog-body textarea:not([disabled])');
+   const focusTarget=first?.matches('select.admin-search-native')?first.nextElementSibling?.querySelector('.admin-search-trigger'):first;
+   (focusTarget||target.querySelector('[data-listui-close]'))?.focus?.();
+  };
+  document.querySelectorAll('[data-listui-open]').forEach(trigger=>trigger.addEventListener('click',()=>open(document.getElementById(trigger.dataset.listuiOpen),trigger)));
   document.querySelectorAll('[data-listui-modal]').forEach(overlay=>{
-   overlay.querySelectorAll('[data-listui-close]').forEach(btn=>btn.addEventListener('click',close));
+   const dialog=overlay.querySelector('.listui-dialog'),heading=dialog?.querySelector('h2');
+   if(dialog){dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');if(heading&&!dialog.hasAttribute('aria-labelledby')){heading.id=heading.id||overlay.id+'-title';dialog.setAttribute('aria-labelledby',heading.id);}}
+   // Only add a footer where all existing trailing controls are direct submit buttons.
+   overlay.querySelectorAll('form').forEach(form=>{
+    if((form.getAttribute('method')||'get').toLowerCase()!=='post')return;
+    const tail=[];let last=form.lastElementChild;
+    while(last?.matches('button:not([type]),button[type="submit"]')){tail.unshift(last);last=last.previousElementSibling;}
+    if(tail.length&&!form.querySelector('[data-listui-close]')){
+     const footer=document.createElement('div');footer.className='ui-modal-actions';
+     const cancel=document.createElement('button');cancel.type='button';cancel.className='cfg-btn';cancel.dataset.listuiClose='1';cancel.textContent=<?php echo json_encode(t('Cancel', 'বাতিল'), 512) ?>;
+     footer.append(cancel,...tail);form.appendChild(footer);
+    }
+    form.addEventListener('submit',e=>queueMicrotask(()=>{if(!e.defaultPrevented){try{sessionStorage.setItem(storageKey,overlay.id);}catch(_){}}}));
+   });
+   overlay.querySelectorAll('[data-listui-close]').forEach(btn=>{if(!btn.getAttribute('aria-label'))btn.setAttribute('aria-label',<?php echo json_encode(t('Close', 'বন্ধ'), 512) ?>);btn.addEventListener('click',close);});
    overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
   });
   document.addEventListener('keydown',e=>{

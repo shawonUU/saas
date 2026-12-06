@@ -12,7 +12,7 @@
 
     <?php
         $routeBusiness = request()->route('business');
-        $business = $currentBusiness ?? $business ?? $shop ?? request()->attributes->get('business');
+        $business = request()->attributes->get('current_business') ?? $currentBusiness ?? $business ?? $shop ?? request()->attributes->get('business');
         $business = is_object($business) ? $business : null;
         $storeCode = is_object($routeBusiness) ? (data_get($routeBusiness,'slug') ?? data_get($routeBusiness,'code')) : $routeBusiness;
         $storeCode = $storeCode ?: (data_get($business,'slug') ?? data_get($business,'code'));
@@ -400,10 +400,12 @@
         @media(max-width:700px){.nav-inner{width:calc(100% - 24px);gap:10px}.site-header{height:68px}.brand-logo{height:36px;width:36px}.brand-name{max-width:130px;font-size:14px}.brand-subtitle,.admin-name,.admin-role,.nav-actions .mobile-dashboard{display:none}.admin-profile{padding-left:0;border-left:0}.nav-actions{gap:6px}.language-btn{padding:8px}.admin-logout{padding:8px}.admin-main{min-height:calc(100vh - 68px)}}
     </style>
 
-    <?php echo $__env->make('portals.partials.theme-styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+    <?php echo $__env->make('portals.partials.theme-styles',['adminSearchSelect'=>true], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
     <?php echo $__env->make('public.business.admin.settings.business.profile.partials.header-styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
     <?php echo $__env->yieldPushContent('styles'); ?>
     <?php echo $__env->make('portals.partials.ui-foundation', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('portals.partials.admin-list-polish', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+    <?php echo $__env->make('portals.partials.admin-interaction-styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 </head>
 
 <body>
@@ -429,8 +431,14 @@
 <main class="admin-main"><?php echo $__env->yieldContent('content'); ?></main>
 <?php echo $__env->make('public.business.admin.settings.audit.activity-logs.partials.widget', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
-<?php echo $__env->make('portals.partials.ui-controls', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('portals.partials.ui-controls',['adminSearchSelect'=>true], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('portals.partials.admin-interaction-script', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js'))): ?>
+<script src="<?php echo e(asset('js/pusher.min.js')); ?>"></script>
+<?php endif; ?>
 <?php echo $__env->make('public.business.admin.settings.business.profile.partials.header-script', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<script src="<?php echo e(asset('js/business-notification-channels.js')); ?>"></script>
+<script src="<?php echo e(asset('js/business-mobile-notifications.js')); ?>"></script>
 <?php echo $__env->yieldPushContent('scripts'); ?>
 
 </body>

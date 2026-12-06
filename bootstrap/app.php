@@ -14,7 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['business.resolve' => ResolveBusiness::class, 'business.audit.context' => BusinessAuditContext::class, 'business.branch.context' => \App\Http\Middleware\BusinessBranchContext::class, 'business.approval.context' => \App\Http\Middleware\BusinessApprovalContext::class, 'portal.auth' => PortalAuth::class, 'authority.access' => \App\Http\Middleware\AuthorityAccess::class, 'authority.extra' => \App\Http\Middleware\AuthorityExtraPermission::class]);
-        $middleware->validateCsrfTokens(except: ['payments/sslcommerz/callback']);
+        $middleware->validateCsrfTokens(except: ['payments/sslcommerz/callback','notifications/twilio/opt-out']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());

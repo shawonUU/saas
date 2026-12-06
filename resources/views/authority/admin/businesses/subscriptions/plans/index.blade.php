@@ -13,7 +13,7 @@
             ['key' => 'price', 'type' => 'text'],
             ['key' => 'subscriptions', 'type' => 'text'],
             ['key' => 'status', 'type' => 'bool'],
-            ['key' => null, 'type' => null],
+            ['key'=>'approval_status','type'=>'approval'],['key' => null, 'type' => null],
         ];
 
         $aaAccess = app(\App\Services\Authority\Admin\Authorization\AccessControl\AuthorityAccess::class);
@@ -54,7 +54,7 @@
                         <th>{{ t('Price', 'মূল্য') }}</th>
                         <th>{{ t('Subscriptions', 'সাবস্ক্রিপশন') }}</th>
                         <th>{{ t('Status', 'স্ট্যাটাস') }}</th>
-                        <th>{{ t('Actions', 'অ্যাকশন') }}</th>
+                        <th scope="col">{{ t('Approval Status','অনুমোদনের অবস্থা') }}</th><th data-admin-actions>{{ t('Actions', 'অ্যাকশন') }}</th>
                     </tr>
 
                     @include('authority.admin.partials.list-filter-row')
@@ -92,7 +92,7 @@
                                 </span>
                             </td>
 
-                            <td>
+                            <td>@include('portals.partials.approval-status',['approvalRecord'=>$plan])</td><td>
                                 {{-- @if(str_ends_with($plan->slug, '-basic'))
                                     <span class="aa-status">
                                         {{ t('Category managed', 'ক্যাটাগরি পরিচালিত') }}
@@ -122,7 +122,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7">
+                            <td colspan="8">
                                 {{ t('No plans.', 'কোনো প্ল্যান নেই।') }}
                             </td>
                         </tr>

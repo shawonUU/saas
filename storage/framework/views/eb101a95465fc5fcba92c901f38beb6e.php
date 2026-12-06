@@ -45,5 +45,7 @@
 })();
 </script>
 
+<?php if (! ($adminSearchSelect ?? false)): ?>
 <script defer src="<?php echo e(asset('assets/saas-inline-search-select-v4.js')); ?>?v=20261128"></script>
+<?php endif; ?>
 <?php /**PATH C:\laragon\www\saas-backend\resources\views/portals/partials/ui-controls.blade.php ENDPATH**/ ?>

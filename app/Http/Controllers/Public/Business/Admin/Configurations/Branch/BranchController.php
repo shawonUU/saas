@@ -16,7 +16,7 @@ class BranchController extends Controller
     {
         $ctx=$access->check($request,'configurations','branch');$b=$ctx['business'];$branches->assertBusinessWide($b,$ctx['user']);
         $ctx['title']=t('Branches','শাখাসমূহ');$ctx['permissions']=$access->permissions($ctx,'configurations','branch');$ctx['owner']=$ctx['user']->isOwnerOf($b);
-        $ctx['records']=Branch::where('business_id',$b->id)->orderByDesc('is_default')->orderBy('id')->paginate(20);
+        $ctx['records']=\App\Services\Public\Business\Admin\Shared\ListPage::page(Branch::where('business_id',$b->id)->orderByDesc('is_default')->orderBy('id'),$request,['code'=>'text','name'=>'text','address'=>'text','approval_status'=>'text'],'Branches');
         $ctx['pending']=$master->pendingChanges($b,'branch',$ctx['records']->pluck('id')->all());$ctx['activeBranches']=$branches->active($b)->orderBy('name')->get();
         $ctx['members']=$ctx['owner']?BusinessUser::with('role')->where('business_id',$b->id)->orderBy('name')->get()->reject(fn($u)=>$u->isOwnerOf($b)||$u->role?->is_owner):collect();
         $ctx['pendingMemberships']=$ctx['owner']?DB::table('branch_access_requests')->where('business_id',$b->id)->where('approval_status','Pending')->pluck('id','target_user_id')->all():[];

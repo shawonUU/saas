@@ -7,8 +7,9 @@
 @include('authority.admin.partials.styles')
 @include('authority.admin.partials.sidebar-styles')
 @include('authority.admin.partials.list-styles')
-@if(file_exists(public_path('assets/saas-inline-search-select-v4.css')))<link rel="stylesheet" href="{{asset('assets/saas-inline-search-select-v4.css')}}?v=20261128">@endif
 @stack('styles')
+@include('portals.partials.admin-list-polish')
+@include('portals.partials.admin-interaction-styles')
 </head>
 <body>
 @php $authorityUser=auth('authority')->user(); @endphp
@@ -19,6 +20,9 @@
         <a href="{{ $authorityUser ? app(\App\Services\Authority\Admin\Settings\NavigationManagement\AuthorityNavigation::class)->landing($authorityUser) : route('authority.dashboard') }}" class="aa-business-brand"><span class="aa-business-logo">N</span><span class="aa-business-brand-copy"><strong>NexaBiz</strong><small>{{t('Authority Administration','অথরিটি প্রশাসন')}}</small></span></a>
     </div>
     <div class="aa-business-actions">
+        @if($authorityUser && \Illuminate\Support\Facades\Route::has('authority.admin.notifications.inbox.index') && app(\App\Services\Authority\Admin\Authorization\AccessControl\AuthorityAccess::class)->can($authorityUser,'platform-settings','notifications','inbox'))
+        <a class="aa-business-action" id="aa-notification-inbox" data-count-url="{{route('authority.admin.notifications.inbox.count')}}" href="{{route('authority.admin.notifications.inbox.index')}}" aria-label="{{t('Notifications','নোটিফিকেশন')}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>{{t('Notifications','নোটিফিকেশন')}}</span><small id="aa-notification-count" hidden style="background:#b42318;color:white;border-radius:12px;padding:2px 6px;font-size:10px"></small></a>
+        @endif
         <button type="button" class="aa-business-action" id="aa-theme" aria-label="{{t('Toggle light/dark','থিম পরিবর্তন')}}"><span aria-hidden="true">◐</span><span>{{t('Theme','থিম')}}</span></button>
         <form method="POST" action="{{route('language.set')}}">@csrf<input type="hidden" name="lang" value="{{session('portal_lang','en')==='bn'?'en':'bn'}}"><button type="submit" class="aa-business-action" aria-label="{{t('Change language','ভাষা বদলান')}}">◎ {{session('portal_lang','en')==='bn'?'English':'বাংলা'}}</button></form>
         <details class="aa-business-profile aa-user-dropdown"><summary aria-label="{{t('Account','অ্যাকাউন্ট')}}">{{mb_strtoupper(mb_substr($authorityUser?->name??'A',0,1))}}</summary>
@@ -40,6 +44,9 @@
 <script>
 (()=>{
  const app=document.getElementById('aa-app'),menu=null;
+ const inbox=document.getElementById('aa-notification-inbox'),badge=document.getElementById('aa-notification-count');let reading=false;
+ async function refreshAuthorityCount(){if(!inbox||!badge||document.hidden||reading)return;reading=true;try{const response=await fetch(inbox.dataset.countUrl,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!response.ok){badge.hidden=true;return;}const data=await response.json();const n=Math.max(0,Math.min(100,Number(data.unread)||0));badge.textContent=n>=100?'99+':String(n);badge.hidden=n===0;}catch(e){badge.hidden=true;}finally{reading=false;}}
+ if(inbox){refreshAuthorityCount();setInterval(refreshAuthorityCount,30000);document.addEventListener('visibilitychange',refreshAuthorityCount);}
  document.getElementById('aa-theme')?.addEventListener('click',()=>window.SaasUITheme?.toggle?.());
  document.querySelectorAll('[data-aa-open]').forEach(btn=>btn.addEventListener('click',e=>{e.preventDefault();const dialog=document.getElementById(btn.dataset.aaOpen);if(dialog && !dialog.open){dialog.showModal();window.NexaSearchSelect?.refresh?.(dialog);}}));
  document.querySelectorAll('form[data-aa-confirm]').forEach(form=>form.addEventListener('submit',event=>{if(!window.confirm(form.dataset.aaConfirm))event.preventDefault();}));
@@ -53,6 +60,6 @@
 </script>
 @include('authority.admin.partials.sidebar-script')
 @include('authority.admin.partials.list-script')
-@if(file_exists(public_path('assets/saas-inline-search-select-v4.js')))<script defer src="{{asset('assets/saas-inline-search-select-v4.js')}}?v=20261128"></script>@endif
+@include('portals.partials.admin-interaction-script')
 @stack('scripts')
 </body></html>

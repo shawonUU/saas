@@ -59,7 +59,7 @@ abstract class RestaurantMasterController extends Controller
         $fields = $this->fields($tenant);
         $columns = ['id' => ['label' => 'ID', 'label_bn' => 'আইডি', 'type' => 'integer'],
             'code' => ['label' => 'Code', 'label_bn' => 'কোড', 'type' => 'text']]
-            + $fields + ['approval_status'=>['label'=>'Approval','label_bn'=>'অনুমোদন','type'=>'text'], 'is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'],
+            + $fields + ['approval_status'=>['label'=>'Approval Status','label_bn'=>'অনুমোদনের অবস্থা','type'=>'text'], 'is_active' => ['label' => 'Status', 'label_bn' => 'অবস্থা', 'type' => 'status'],
                 'created_at' => ['label' => 'Created', 'label_bn' => 'তৈরির তারিখ', 'type' => 'date'],
                 'updated_at' => ['label' => 'Updated', 'label_bn' => 'সংশোধনের তারিখ', 'type' => 'date']];
         $query = (static::MODEL)::query()->where('business_id', $tenant->id);

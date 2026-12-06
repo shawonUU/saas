@@ -53,7 +53,7 @@
                         @foreach($columns as $column=>$meta)
                             <th scope="col"><a href="{{ request()->fullUrlWithQuery(['sort'=>$column,'dir'=>$sort===$column && $dir==='asc'?'desc':'asc','page'=>1]) }}">{{ t($meta['label'], $meta['label_bn'] ?? $meta['label']) }} @if($sort===$column){{ $dir==='asc'?'↑':'↓' }}@endif</a></th>
                         @endforeach
-                        <th>{{ t('Actions','অ্যাকশন') }}</th>
+                        <th data-admin-actions>{{ t('Actions','অ্যাকশন') }}</th>
                     </tr>
                     <tr class="cfg-filter-row" id="cfg-filter-row">
                         @foreach($columns as $column=>$meta)
@@ -83,7 +83,9 @@
                         <tr data-audit-table="{{ $record->getTable() }}" data-audit-id="{{ $record->id }}">
                             @foreach($columns as $column=>$meta)
                                 <td title="{{ $record->getAttribute($column) }}">
-                                    @if($column==='code')<span class="cfg-code">{{ $record->code }}</span>
+                                    @if($column==='approval_status')
+                                            @include('portals.partials.approval-status',['approvalRecord'=>$record])
+                                        @elseif($column==='code')<span class="cfg-code">{{ $record->code }}</span>
                                     @elseif($column==='is_active')<span class="cfg-status {{ $record->is_active?'':'off' }}">{{ $record->is_active?t('Active','সক্রিয়'):t('Inactive','নিষ্ক্রিয়') }}</span>
                                     @elseif($meta['type']==='boolean'){{ $record->getAttribute($column)?t('Yes','হ্যাঁ'):t('No','না') }}
                                     @elseif($meta['type']==='category'){{ $categoryNames[$record->getAttribute($column)] ?? '—' }}

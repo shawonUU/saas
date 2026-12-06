@@ -1,23 +1,22 @@
 @php
-    // Use existing tenant/navigation context; never load another business's menu.
-    $sideBusiness = $business ?? request()->attributes->get('current_business');
-    $sideUser = $user ?? \Illuminate\Support\Facades\Auth::guard('business_admin')->user();
-    $sideModules = $sideBusiness && $sideUser ? app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->visibleNavigation($sideBusiness,$sideUser,$modules ?? collect()) : ($modules ?? collect());
+    // Sidebar is presentation-only; do not depend on a feature controller's local $modules/$user variables.
+    $sideBusiness = request()->attributes->get('current_business');
+    $sideUser = \Illuminate\Support\Facades\Auth::guard('business_admin')->user();
+    $sideModules = app(\App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation::class)->forRequest(request(), $sideUser);
     $sideBusinessKey = (string)(data_get($sideBusiness, 'domain') ?: request()->route('business'));
     $sideName = (string)(data_get($sideBusiness, 'name') ?: t('My Store','আমার দোকান'));
     $sideLogoPath = data_get($sideBusiness, 'logo') ?: data_get($sideBusiness, 'logo_path') ?: data_get($sideBusiness, 'business_logo');
     $sideLogo = $sideLogoPath ? (preg_match('~^https?://~i', $sideLogoPath) ? $sideLogoPath : (str_starts_with($sideLogoPath, '/') ? url($sideLogoPath) : asset(str_starts_with($sideLogoPath, 'storage/') || str_starts_with($sideLogoPath, 'images/') ? $sideLogoPath : 'storage/'.$sideLogoPath))) : null;
-    $sideModule = (string)(request()->route('module') ?: request()->segment(1));
-    $sideMenu = (string)(request()->route('menu') ?: request()->segment(2));
-    $sideChild = (string)(request()->route('child') ?: request()->segment(3));
+    [$sideModule,$sideMenu,$sideChild] = \App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation::activeScope(request());
     $sideModuleIcons = [
         'configurations'=>'sliders', 'sales'=>'cart', 'pos'=>'monitor', 'inventory'=>'boxes',
-        'purchasing'=>'truck', 'finance'=>'wallet', 'ecommerce'=>'store', 'restaurant'=>'store',
+        'purchase'=>'truck', 'purchasing'=>'truck', 'approval'=>'shield', 'finance'=>'wallet', 'ecommerce'=>'store', 'restaurant'=>'store',
         'pharmacy'=>'boxes', 'education'=>'book', 'laundry'=>'boxes', 'hr'=>'users',
         'assets'=>'boxes', 'support'=>'help', 'authorization'=>'shield', 'settings'=>'sliders',
         'analytics'=>'chart', 'crm'=>'users', 'logistics'=>'truck', 'kitchen'=>'store'
     ];
 @endphp
+@if($sideBusiness instanceof \App\Models\Business && $sideUser instanceof \App\Models\BusinessUser && (int)$sideUser->business_id === (int)$sideBusiness->id)
 <aside class="workspace-sidebar" aria-label="{{ t('Business navigation','বিজনেস নেভিগেশন') }}" id="ws-sidebar-navigation">
     <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ws-sidebar-sprite">
         <symbol id="rs-i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
@@ -40,6 +39,7 @@
         <symbol id="rs-i-logout" viewBox="0 0 24 24"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m5-4 4-4-4-4m4 4H9"/></symbol>
     </svg>
     <div class="ws-side-top">
+        <button type="button" class="ws-close-sidebar" data-admin-sidebar-close aria-label="{{ t('Close navigation','নেভিগেশন বন্ধ করুন') }}"><svg class="ws-svg" aria-hidden="true"><use href="#rs-i-x"/></svg></button>
         <label class="ws-side-search">
             <svg class="ws-svg" aria-hidden="true"><use href="#rs-i-search"/></svg>
             <input type="search" id="ws-sidebar-search" placeholder="{{ t('Search menu...','মেনু খুঁজুন...') }}" autocomplete="off" aria-label="{{ t('Search menu','মেনু খুঁজুন') }}">
@@ -91,7 +91,7 @@
                 </div>
             </details>
         @empty
-            <p class="ws-search-empty">{{ t('No menu access assigned yet.','এখনও কোনো মেনু অ্যাক্সেস দেওয়া হয়নি।') }}</p>
+            <p class="ws-search-empty">{{ t('No menus are available in this workspace. Check your branch, subscription and user permissions.','এই ওয়ার্কস্পেসে কোনো মেনু পাওয়া যাচ্ছে না। শাখা, সাবস্ক্রিপশন ও ইউজার পারমিশন যাচাই করুন।') }}</p>
         @endforelse
         <p class="ws-search-empty" id="ws-search-empty" hidden>{{ t('No matching menus found.','কোনো মেনু পাওয়া যায়নি।') }}</p>
     </nav>
@@ -105,6 +105,7 @@
         </div>
     </div>
 </aside>
+@endif
 <style>
 /* Consistent navigation on Dashboard, Configurations, Retail, E-commerce and Accounts. */
 .workspace-layout,.ret-page{--ws-sidebar-width:284px;grid-template-columns:var(--ws-sidebar-width) minmax(0,1fr)}
