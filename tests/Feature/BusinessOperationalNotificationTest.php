@@ -7,7 +7,7 @@ use App\Services\BusinessSubscriptionService;
 use App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess;
 use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
 use App\Services\Public\Business\Admin\Purchase\PurchaseOrders\PurchaseOrderService;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,OperationalNotificationScanner};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,OperationalNotificationScanner};
 use Database\Seeders\ModuleMenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -96,7 +96,7 @@ class BusinessOperationalNotificationTest extends TestCase
         $master=app(\App\Services\Public\Business\Admin\Configurations\Approval\MasterDataApprovalService::class);$request=$master->submit($b,$owner,'branch','create',['code'=>'OUTLET','name'=>'Outlet','name_bn'=>'আউটলেট','is_active'=>true]);
         $this->assertSame('Approved',$request->approval_status);
         $event=DB::table('business_notification_operations')->insertGetId(['business_id'=>$b->id,'event_type'=>'inventory.transfer.posted','source_id'=>9001,'occurrence'=>'once','branch_id'=>$main->branch_id,'other_branch_id'=>$request->record_id,'source_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
-        $registry=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\OperationalEventRegistry::class);
+        $registry=app(\App\Services\Public\Business\Admin\Settings\Notifications\OperationalEventRegistry::class);
         $this->assertFalse($registry->visibleEvents($b,$staff)->where('id',$event)->exists());
         // Owner is authorized for both locations; staff needs both actual memberships.
         $this->assertTrue($registry->visibleEvents($b,$owner)->where('id',$event)->exists());

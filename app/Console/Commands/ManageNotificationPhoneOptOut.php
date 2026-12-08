@@ -1,6 +1,6 @@
 <?php
 namespace App\Console\Commands;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{PhoneOptOut,TwilioNotificationProvider};
+use App\Services\Public\Business\Admin\Settings\Notifications\{PhoneOptOut,TwilioNotificationProvider};
 use Illuminate\Console\Command;
 final class ManageNotificationPhoneOptOut extends Command
 {

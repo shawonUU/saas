@@ -1,6 +1,6 @@
 <?php
 namespace App\Console\Commands;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,OperationalNotificationScanner,NotificationHealth};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,OperationalNotificationScanner,NotificationHealth};
 use Illuminate\Console\Command;
 class ScanOperationalNotifications extends Command
 {

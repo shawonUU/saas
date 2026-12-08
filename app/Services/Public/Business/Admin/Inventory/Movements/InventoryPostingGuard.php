@@ -9,7 +9,7 @@ class InventoryPostingGuard
 {
     public static function check(Business $business,string $source,?int $id): void
     {
-        $tables=['transfer'=>'stock_transfers','stock_adjustment'=>'stock_adjustments','restaurant_wastage'=>'restaurant_wastages','restaurant_production'=>'restaurant_productions'];
+        $tables=['stock_in'=>'stock_in_receipts','transfer'=>'stock_transfers','stock_adjustment'=>'stock_adjustments','restaurant_wastage'=>'restaurant_wastages','restaurant_production'=>'restaurant_productions'];
         if ($source==='adjustment') throw ValidationException::withMessages(['approval'=>'Use an approved Stock Adjustment document.']);
         if (!isset($tables[$source])) return;
         $table=$tables[$source];

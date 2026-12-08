@@ -1,0 +1,1518 @@
+diff --git a/app/Console/Commands/ApprovalCoverageCommand.php b/app/Console/Commands/ApprovalCoverageCommand.php
+index 60cfd42..786ce17 100644
+--- a/app/Console/Commands/ApprovalCoverageCommand.php
++++ b/app/Console/Commands/ApprovalCoverageCommand.php
+@@ -2,6 +2,7 @@
+ namespace App\Console\Commands;
+ 
+ use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalScopeResolver;
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
+ use Illuminate\Console\Command;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\Route;
+@@ -15,11 +16,12 @@ class ApprovalCoverageCommand extends Command
+     public function handle(ApprovalScopeResolver $resolver): int
+     {
+         $mapped=0; $unmapped=[]; $excluded=[];$document=[];$legacy=[];$registry=\App\Services\Public\Business\Admin\Approval\Core\ApprovalActionRegistry::routes();
++        $notificationWrites = array_merge(NotificationRoutes::personalWrites(), NotificationRoutes::managementWrites());
+         foreach (Route::getRoutes() as $route) {
+             $name=(string)$route->getName();
+             if (!str_starts_with($name,'business.admin.') || str_starts_with($name,'business.admin.approval.')) continue;
+             foreach (array_intersect($route->methods(), ['POST','PUT','PATCH','DELETE']) as $method) {
+-                if($name==='business.admin.branch-context.switch'||in_array($name,\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::personalWrites(),true)){$excluded[]=$method.' '.$name;continue;}
++                if($name==='business.admin.branch-context.switch'||in_array($name,$notificationWrites,true)){$excluded[]=$method.' '.$name;continue;}
+                 $action=$resolver->action($name, $method);
+                 if ($action===null) { $excluded[]=$method.' '.$name; continue; }
+                 $request=Request::create('http://localhost/dashboard',$method);
+diff --git a/app/Console/Commands/AutomateBusinessNotifications.php b/app/Console/Commands/AutomateBusinessNotifications.php
+index d25df80..730a9f5 100644
+--- a/app/Console/Commands/AutomateBusinessNotifications.php
++++ b/app/Console/Commands/AutomateBusinessNotifications.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationAutomation,NotificationHealth,NotificationService};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationAutomation,NotificationHealth,NotificationService};
+ use Illuminate\Console\Command;
+ final class AutomateBusinessNotifications extends Command
+ {
+diff --git a/app/Console/Commands/BusinessNotificationStatus.php b/app/Console/Commands/BusinessNotificationStatus.php
+index 8bb8991..7b7314c 100644
+--- a/app/Console/Commands/BusinessNotificationStatus.php
++++ b/app/Console/Commands/BusinessNotificationStatus.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,MobilePushDevices,MobilePushChannel,PhoneNotificationContacts,TwilioNotificationProvider};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,MobilePushDevices,MobilePushChannel,PhoneNotificationContacts,TwilioNotificationProvider};
+ use Illuminate\Console\Command;
+ use Illuminate\Support\Facades\DB;
+ class BusinessNotificationStatus extends Command
+@@ -15,7 +15,7 @@ class BusinessNotificationStatus extends Command
+         $this->line('Pusher browser client: '.(is_file(public_path('js/pusher.min.js'))?'present':'missing'));
+         $this->line('Web Push: '.(NotificationChannels::pushReady()?'configured':'disabled or not configured'));
+         $this->line('Email: '.(config('business_notifications.email.enabled')?'enabled (transport not tested)':'disabled'));
+-        if(app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\OperationalNotificationScanner::class)->ready()){
++        if(app(\App\Services\Public\Business\Admin\Settings\Notifications\OperationalNotificationScanner::class)->ready()){
+             $this->line('Operational pending: '.DB::table('business_notification_operations')->whereNull('processed_at')->count());
+             $this->line('Operational delayed retries: '.DB::table('business_notification_operations')->whereNull('processed_at')->where('retry_at','>',now())->count());
+             $this->table(['Operational event','Collected'],DB::table('business_notification_operations')->selectRaw('event_type, COUNT(*) as total')->groupBy('event_type')->get()->map(fn($r)=>[$r->event_type,$r->total])->all());
+@@ -27,8 +27,8 @@ class BusinessNotificationStatus extends Command
+         $this->line('Pending imports: '.DB::table('approval_events')->whereNull('notification_synced_at')->count());
+         $this->line('Delayed failed imports: '.DB::table('approval_events')->whereNull('notification_synced_at')->where('notification_retry_at','>',now())->count());
+         $this->table(['Channel','Status','Count'],DB::table('business_notification_deliveries')->selectRaw('channel, status, COUNT(*) as total')->groupBy('channel','status')->get()->map(fn($r)=>[$r->channel,$r->status,$r->total])->all());
+-        if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationAutomation::ready()){
+-            $health=\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationHealth::read();
++        if(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationAutomation::ready()){
++            $health=\App\Services\Public\Business\Admin\Settings\Notifications\NotificationHealth::read();
+             $this->table(['Component','Last started','Last success','Last error'],array_map(fn($c)=>[$c,$health[$c]->last_started_at??'—',$health[$c]->last_success_at??'—',$health[$c]->last_error_at??'—'],['dispatch','operations','automation','platform','customers','provider','retention']));
+             $this->line('Oldest due queued delivery: '.(DB::table('business_notification_deliveries')->where('status','queued')->where('available_at','<=',now())->min('created_at')??'none'));
+             $this->line('Provider status monitor: '.(config('business_notifications.phone.status_monitor_enabled')?'enabled':'disabled'));
+diff --git a/app/Console/Commands/DispatchBusinessNotifications.php b/app/Console/Commands/DispatchBusinessNotifications.php
+index ee95955..3bad7e7 100644
+--- a/app/Console/Commands/DispatchBusinessNotifications.php
++++ b/app/Console/Commands/DispatchBusinessNotifications.php
+@@ -2,7 +2,7 @@
+ namespace App\Console\Commands;
+ 
+ use App\Models\{Business,BusinessUser};
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,OperationalNotificationScanner,NotificationAutomation,NotificationHealth,NotificationDeliveryQueue};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,OperationalNotificationScanner,NotificationAutomation,NotificationHealth,NotificationDeliveryQueue};
+ use Illuminate\Console\Command;
+ use Illuminate\Support\Facades\DB;
+ 
+@@ -12,7 +12,7 @@ class DispatchBusinessNotifications extends Command
+     protected $description='Import committed approval notifications and deliver configured channels without changing business transactions';
+     public function handle(NotificationService $service,NotificationChannels $channels,NotificationDeliveryQueue $queue): int
+     {
+-        if(!$service->ready()||!NotificationAutomation::ready()||!\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::ready()){$this->error('Run all notification migrations first.');return self::FAILURE;}
++        if(!$service->ready()||!NotificationAutomation::ready()||!\App\Services\Public\Business\Admin\Settings\Notifications\NotificationPolicy::ready()){$this->error('Run all notification migrations first.');return self::FAILURE;}
+         $scanner=app(OperationalNotificationScanner::class);$nextScan=0;$nextHealth=0;$nextRecovery=0;$nextOldest=0;
+         do {
+             if(app()->isDownForMaintenance()){if(!$this->option('watch'))return self::SUCCESS;sleep(2);continue;}
+diff --git a/app/Console/Commands/DoctorBusinessNotifications.php b/app/Console/Commands/DoctorBusinessNotifications.php
+index f224b17..602b30d 100644
+--- a/app/Console/Commands/DoctorBusinessNotifications.php
++++ b/app/Console/Commands/DoctorBusinessNotifications.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,NotificationDeliveryQueue,NotificationPolicy,NotificationAutomation,NotificationHealth,OperationalNotificationScanner,MobilePushDevices,MobilePushChannel,PhoneNotificationContacts,PhoneOptOut,TwilioNotificationProvider};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,NotificationDeliveryQueue,NotificationPolicy,NotificationAutomation,NotificationHealth,OperationalNotificationScanner,MobilePushDevices,MobilePushChannel,PhoneNotificationContacts,PhoneOptOut,TwilioNotificationProvider};
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\ChannelAccess\AuthorityChannelPolicy;
+ use App\Services\Public\Business\Public\Ecommerce\Account\Notifications\CustomerOrderNotifications;
+diff --git a/app/Console/Commands/MaintainBusinessNotifications.php b/app/Console/Commands/MaintainBusinessNotifications.php
+index ae15d11..80fbcf2 100644
+--- a/app/Console/Commands/MaintainBusinessNotifications.php
++++ b/app/Console/Commands/MaintainBusinessNotifications.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationMaintenance,NotificationHealth,TwilioNotificationProvider};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationMaintenance,NotificationHealth,TwilioNotificationProvider};
+ use Illuminate\Console\Command;
+ final class MaintainBusinessNotifications extends Command
+ {
+diff --git a/app/Console/Commands/ManageNotificationPhoneOptOut.php b/app/Console/Commands/ManageNotificationPhoneOptOut.php
+index 54178a5..6371f22 100644
+--- a/app/Console/Commands/ManageNotificationPhoneOptOut.php
++++ b/app/Console/Commands/ManageNotificationPhoneOptOut.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{PhoneOptOut,TwilioNotificationProvider};
++use App\Services\Public\Business\Admin\Settings\Notifications\{PhoneOptOut,TwilioNotificationProvider};
+ use Illuminate\Console\Command;
+ final class ManageNotificationPhoneOptOut extends Command
+ {
+diff --git a/app/Console/Commands/PlatformNotifications.php b/app/Console/Commands/PlatformNotifications.php
+index 38429f2..15918e0 100644
+--- a/app/Console/Commands/PlatformNotifications.php
++++ b/app/Console/Commands/PlatformNotifications.php
+@@ -1,7 +1,7 @@
+ <?php
+ namespace App\Console\Commands;
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationHealth};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationHealth};
+ use Illuminate\Console\Command;
+ final class PlatformNotifications extends Command
+ {
+diff --git a/app/Console/Commands/RecoverBusinessNotifications.php b/app/Console/Commands/RecoverBusinessNotifications.php
+index 2f3d576..8e9b9b5 100644
+--- a/app/Console/Commands/RecoverBusinessNotifications.php
++++ b/app/Console/Commands/RecoverBusinessNotifications.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationDeliveryQueue};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationDeliveryQueue};
+ use Illuminate\Console\Command;
+ final class RecoverBusinessNotifications extends Command
+ {
+diff --git a/app/Console/Commands/ScanCustomerNotifications.php b/app/Console/Commands/ScanCustomerNotifications.php
+index f329e86..cf40ac1 100644
+--- a/app/Console/Commands/ScanCustomerNotifications.php
++++ b/app/Console/Commands/ScanCustomerNotifications.php
+@@ -2,7 +2,7 @@
+ namespace App\Console\Commands;
+ use App\Services\Public\Business\Public\Ecommerce\Account\Notifications\CustomerOrderNotifications;
+ use Illuminate\Console\Command;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationHealth;
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationHealth;
+ final class ScanCustomerNotifications extends Command
+ {
+     protected $signature='notifications:customers';protected $description='Collect committed customer order milestones';
+diff --git a/app/Console/Commands/ScanOperationalNotifications.php b/app/Console/Commands/ScanOperationalNotifications.php
+index 936b68f..4073731 100644
+--- a/app/Console/Commands/ScanOperationalNotifications.php
++++ b/app/Console/Commands/ScanOperationalNotifications.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace App\Console\Commands;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,OperationalNotificationScanner,NotificationHealth};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,OperationalNotificationScanner,NotificationHealth};
+ use Illuminate\Console\Command;
+ class ScanOperationalNotifications extends Command
+ {
+diff --git a/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/Dashboard/DashboardController.php b/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/Dashboard/DashboardController.php
+index 629a053..54055c8 100644
+--- a/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/Dashboard/DashboardController.php
++++ b/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/Dashboard/DashboardController.php
+@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Authority\Admin\PlatformSettings\Notifications\Da
+ use App\Http\Controllers\Controller;
+ use App\Models\Business;
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationHealth,NotificationDeliveryQueue};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationHealth,NotificationDeliveryQueue};
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ final class DashboardController extends Controller
+diff --git a/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/ProviderOptOutController.php b/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/ProviderOptOutController.php
+index 29b1376..02e85d6 100644
+--- a/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/ProviderOptOutController.php
++++ b/app/Http/Controllers/Authority/Admin/PlatformSettings/Notifications/ProviderOptOutController.php
+@@ -1,7 +1,7 @@
+ <?php
+ namespace App\Http\Controllers\Authority\Admin\PlatformSettings\Notifications;
+ use App\Http\Controllers\Controller;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\PhoneOptOut;
++use App\Services\Public\Business\Admin\Settings\Notifications\PhoneOptOut;
+ use Illuminate\Http\Request;
+ final class ProviderOptOutController extends Controller
+ {
+diff --git a/app/Http/Controllers/Public/Business/Admin/Settings/Business/Notifications/NotificationController.php b/app/Http/Controllers/Public/Business/Admin/Settings/Notifications/MyNotifications/NotificationController.php
+similarity index 78%
+rename from app/Http/Controllers/Public/Business/Admin/Settings/Business/Notifications/NotificationController.php
+rename to app/Http/Controllers/Public/Business/Admin/Settings/Notifications/MyNotifications/NotificationController.php
+index f612f49..6937380 100644
+--- a/app/Http/Controllers/Public/Business/Admin/Settings/Business/Notifications/NotificationController.php
++++ b/app/Http/Controllers/Public/Business/Admin/Settings/Notifications/MyNotifications/NotificationController.php
+@@ -1,20 +1,29 @@
+ <?php
+-namespace App\Http\Controllers\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Http\Controllers\Public\Business\Admin\Settings\Notifications\MyNotifications;
+ 
+ use App\Http\Controllers\Controller;
++use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
+ use App\Models\{Business,BusinessUser};
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,MobilePushDevices,MobilePushChannel,PhoneNotificationContacts,TwilioNotificationProvider};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,MobilePushDevices,MobilePushChannel,PhoneNotificationContacts,TwilioNotificationProvider,NotificationPolicy};
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\{Crypt,DB,Schema};
+ use Illuminate\Support\Str;
++use Illuminate\Validation\Rule;
+ 
+ class NotificationController extends Controller
+ {
+-    private function context(Request $request): array
++    private function context(Request $request, bool $requiresSettings = false): array
+     {
+-        $b=$request->attributes->get('current_business');$u=$request->user('business_admin');
+-        abort_unless($b instanceof Business&&$u instanceof BusinessUser&&(int)$u->business_id===(int)$b->id&&NotificationService::eligibleUser($b,$u),403);
+-        return [$b,$u];
++        $business = $request->attributes->get('current_business');
++        $user = $request->user('business_admin');
++        abort_unless($business instanceof Business && $user instanceof BusinessUser
++            && NotificationService::eligibleUser($business, $user), 403);
++
++        // Opening settings or enabling a channel uses the leaf permission. Bell reads and opt-outs are personal.
++        if ($requiresSettings) {
++            app(Access::class)->check($request, 'settings', 'notifications', 'my-notifications');
++        }
++        return [$business, $user];
+     }
+     private function safeUrl(Request $request,mixed $url): ?string
+     {
+@@ -28,7 +37,7 @@ class NotificationController extends Controller
+     private function item(Request $request,$notice): array
+     {
+         $data=(array)$notice->data;$bn=session('portal_lang')==='bn';
+-        return ['id'=>$notice->id,'title'=>Str::limit((string)($data[$bn?'title_bn':'title']??$data['title']??t('Notification','নোটিফিকেশন')),110),'message'=>Str::limit((string)($data[$bn?'message_bn':'message']??$data['message']??$data['body']??''),250),'module'=>Str::limit((string)($data['module']??'system'),25),'time'=>$notice->created_at?->diffForHumans()??'','priority'=>max(0,min(2,(int)($data['priority']??0))),'unread'=>$notice->read_at===null,'url'=>$this->safeUrl($request,$data['url']??$data['action_url']??null),'read_url'=>route('business.admin.settings.business.notifications.read',['business'=>$request->route('business'),'notification'=>$notice->id])];
++        return ['id'=>$notice->id,'title'=>Str::limit((string)($data[$bn?'title_bn':'title']??$data['title']??t('Notification','নোটিফিকেশন')),110),'message'=>Str::limit((string)($data[$bn?'message_bn':'message']??$data['message']??$data['body']??''),250),'module'=>Str::limit((string)($data['module']??'system'),25),'time'=>$notice->created_at?->diffForHumans()??'','priority'=>max(0,min(2,(int)($data['priority']??0))),'unread'=>$notice->read_at===null,'url'=>$this->safeUrl($request,$data['url']??$data['action_url']??null),'read_url'=>route('business.admin.settings.notifications.my-notifications.read',['business'=>$request->route('business'),'notification'=>$notice->id])];
+     }
+     public function latest(Request $request,NotificationService $service)
+     {
+@@ -41,7 +50,11 @@ class NotificationController extends Controller
+     }
+     public function index(Request $request,NotificationService $service)
+     {
+-        [$business,$user]=$this->context($request);abort_unless($service->ready(),503,'Run the notification migration first.');
++        [$business,$user]=$this->context($request, true);
++        if ($request->routeIs('business.admin.settings.business.notifications.index')) {
++            return redirect()->route('business.admin.settings.notifications.my-notifications.index', ['business' => $business->domain] + $request->query());
++        }
++        abort_unless($service->ready(),503,'Run the notification migration first.');
+         $service->importPending($business,$user,50);$service->syncReadHistory($business,$user);
+         $filter=$request->validate(['status'=>'nullable|in:all,unread','category'=>'nullable|in:all,approval,operation,alert,automation,platform,reports']);
+         $q=$service->visible($business,$user);$unread=(clone $q)->whereNull('read_at')->count();
+@@ -54,10 +67,10 @@ class NotificationController extends Controller
+         $mobileReady=MobilePushDevices::ready()&&MobilePushChannel::configured();
+         $phoneState=app(PhoneNotificationContacts::class)->state($business,$user,$request->session()->getId());
+         $phoneVerifyReady=$phoneState['ready']&&TwilioNotificationProvider::verifyReady();$phoneChannelReady=['whatsapp'=>TwilioNotificationProvider::configured('whatsapp'),'sms'=>TwilioNotificationProvider::configured('sms')];
+-        $managementReady=\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::ready();
+-        $eventCatalog=$managementReady?\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::catalog():[];
++        $managementReady=NotificationPolicy::ready();
++        $eventCatalog=$managementReady?NotificationPolicy::catalog():[];
+         $eventMutes=$managementReady?DB::table('business_notification_event_mutes')->where('business_id',$business->id)->where('business_user_id',$user->id)->pluck('event_type')->all():[];
+-        return view('public.business.admin.settings.business.notifications.index',compact('managementReady','eventCatalog','eventMutes','business','records','items','unread','prefs','deviceCount','user','mobileDeviceCount','mobileReady','phoneState','phoneVerifyReady','phoneChannelReady'));
++        return view('public.business.admin.settings.notifications.my-notifications.index',compact('managementReady','eventCatalog','eventMutes','business','records','items','unread','prefs','deviceCount','user','mobileDeviceCount','mobileReady','phoneState','phoneVerifyReady','phoneChannelReady'));
+     }
+     public function read(Request $request,string $business,string $notification,NotificationService $service)
+     {
+@@ -71,31 +84,31 @@ class NotificationController extends Controller
+     }
+     public function preferences(Request $request,NotificationService $service)
+     {
+-        [$b,$u]=$this->context($request);abort_unless($service->ready(),503);$v=$request->validate(['email'=>'required|boolean']);
++        [$b,$u]=$this->context($request, $request->boolean('email'));abort_unless($service->ready(),503);$v=$request->validate(['email'=>'required|boolean']);
+         abort_if($v['email']&&(!config('business_notifications.email.enabled')||!$u->email_verified_at),422,'Verified email and configured mail transport are required.');
+         DB::table('business_notification_preferences')->upsert([['business_id'=>$b->id,'business_user_id'=>$u->id,'email'=>(bool)$v['email'],'created_at'=>now(),'updated_at'=>now()]],['business_id','business_user_id'],['email','updated_at']);
+         return back()->with('success',t('Notification preference saved.','নোটিফিকেশন সেটিংস সংরক্ষিত।'));
+     }
+-    private function phoneContext(Request $request): array
++    private function phoneContext(Request $request, bool $requiresSettings = false): array
+     {
+-        [$b,$u]=$this->context($request);abort_unless(PhoneNotificationContacts::ready(),503);abort_unless($request->isSecure(),422,'HTTPS required.');return [$b,$u];
++        [$b,$u]=$this->context($request, $requiresSettings);abort_unless(PhoneNotificationContacts::ready(),503);abort_unless($request->isSecure(),422,'HTTPS required.');return [$b,$u];
+     }
+     public function phoneStart(Request $request,PhoneNotificationContacts $contacts,TwilioNotificationProvider $provider)
+     {
+-        [$b,$u]=$this->phoneContext($request);$raw=$request->input('phone');$number=is_string($raw)&&strlen($raw)<=40?TwilioNotificationProvider::normalize($raw):'';
++        [$b,$u]=$this->phoneContext($request, true);$raw=$request->input('phone');$number=is_string($raw)&&strlen($raw)<=40?TwilioNotificationProvider::normalize($raw):'';
+         if($request->input('consent')!=='1'||!TwilioNotificationProvider::validPhone($number))return back()->with('phone_error',t('Enter an allowed mobile number and consent to the verification SMS.','অনুমোদিত মোবাইল নম্বর লিখুন এবং যাচাই SMS পাঠানোর সম্মতি দিন।'));
+         if(!$contacts->start($b,$u,$request->session()->getId(),$number,$provider))return back()->with('phone_error',t('Verification could not be started. Check setup, wait two minutes, or try another day if your limit is reached.','যাচাই শুরু হয়নি। সেটআপ দেখুন, দুই মিনিট অপেক্ষা করুন অথবা দৈনিক সীমা শেষ হলে অন্যদিন চেষ্টা করুন।'));
+         return back()->with('phone_success',t('Verification requested. Enter the code sent to your phone.','যাচাই অনুরোধ করা হয়েছে। ফোনে আসা কোড লিখুন।'));
+     }
+     public function phoneCheck(Request $request,PhoneNotificationContacts $contacts,TwilioNotificationProvider $provider)
+     {
+-        [$b,$u]=$this->phoneContext($request);$code=$request->input('code');
++        [$b,$u]=$this->phoneContext($request, true);$code=$request->input('code');
+         if(!is_string($code)||!$contacts->verify($b,$u,$request->session()->getId(),$code,$provider))return back()->with('phone_error',t('Verification failed or expired. Check the code or request a new one.','যাচাই ব্যর্থ বা মেয়াদ শেষ। কোড দেখুন অথবা নতুন কোড নিন।'));
+         return back()->with('phone_success',t('Phone verified. Choose each alert channel separately.','ফোন যাচাই হয়েছে। প্রতিটি নোটিফিকেশন চ্যানেল আলাদাভাবে চালু করুন।'));
+     }
+     public function phoneConsent(Request $request,PhoneNotificationContacts $contacts)
+     {
+-        [$b,$u]=$this->phoneContext($request);$channel=$request->input('channel');$action=$request->input('action');
++        [$b,$u]=$this->phoneContext($request, $request->input('action') === 'enable');$channel=$request->input('channel');$action=$request->input('action');
+         abort_unless(is_string($channel)&&in_array($channel,PhoneNotificationContacts::CHANNELS,true)&&in_array($action,['enable','disable'],true),422);
+         if($action==='enable'&&$request->input('consent')!=='1')return back()->with('phone_error',t('Explicit consent is required.','স্পষ্ট সম্মতি প্রয়োজন।'));
+         if(!$contacts->consent($b,$u,$channel,$action==='enable'))return back()->with('phone_error',t('Verify your phone and check provider setup first.','আগে ফোন যাচাই এবং প্রোভাইডার সেটআপ পরীক্ষা করুন।'));
+@@ -114,7 +127,7 @@ class NotificationController extends Controller
+     }
+     public function subscribe(Request $request,NotificationService $service)
+     {
+-        [$b,$u]=$this->context($request);abort_unless($service->ready()&&NotificationChannels::pushReady(),503);abort_unless($request->isSecure(),422,'HTTPS is required.');
++        [$b,$u]=$this->context($request, true);abort_unless($service->ready()&&NotificationChannels::pushReady(),503);abort_unless($request->isSecure(),422,'HTTPS is required.');
+         $v=$request->validate(['endpoint'=>'required|string|max:2048','keys'=>'required|array:p256dh,auth','keys.p256dh'=>'required|string|regex:/^[A-Za-z0-9_-]{87}$/D','keys.auth'=>'required|string|regex:/^[A-Za-z0-9_-]{22}$/D']);
+         abort_unless(NotificationChannels::allowedEndpoint($v['endpoint']),422,'Unsupported push endpoint.');
+         $hash=hash('sha256',$v['endpoint']);$session=hash('sha256',$request->session()->getId());
+@@ -145,7 +158,7 @@ class NotificationController extends Controller
+     }
+     public function mobileRegister(Request $request,MobilePushDevices $devices)
+     {
+-        [$b,$u]=$this->context($request);abort_unless(MobilePushDevices::ready()&&MobilePushChannel::configured(),503);abort_unless($request->isSecure()&&$request->expectsJson(),422,'HTTPS and JSON required.');
++        [$b,$u]=$this->context($request, true);abort_unless(MobilePushDevices::ready()&&MobilePushChannel::configured(),503);abort_unless($request->isSecure()&&$request->expectsJson(),422,'HTTPS and JSON required.');
+         $v=$request->validate(['token'=>'required|string|max:4096','platform'=>'required|in:android,ios','consent'=>'required|accepted']);
+         abort_unless(MobilePushDevices::validToken($v['token']),422,'Invalid FCM token.');
+         $devices->register($b,$u,$request->session()->getId(),$v['platform'],$v['token']);return response()->json(['ok'=>true]);
+@@ -174,4 +187,22 @@ class NotificationController extends Controller
+         $count=DB::table('business_push_subscriptions')->where('business_id',$b->id)->where('business_user_id',$u->id)->where('endpoint_hash',hash('sha256',$v['endpoint']))->where('session_hash',hash('sha256',$request->session()->getId()))->whereNull('revoked_at')->where('expires_at','>',now())->update(['expires_at'=>now()->addMinutes((int)config('session.lifetime',120)),'updated_at'=>now()]);
+         return response()->json(['ok'=>$count>0]);
+     }
++
++    public function mute(Request $request)
++    {
++        [$business, $user] = $this->context($request, ! $request->boolean('muted'));
++        abort_unless(NotificationPolicy::ready(), 503, 'Run notification phase 5 migration.');
++        $values = $request->validate([
++            'event' => ['required', Rule::in(array_keys(NotificationPolicy::catalog()))],
++            'muted' => 'required|boolean',
++        ]);
++        $keys = ['business_id' => $business->id, 'business_user_id' => $user->id, 'event_type' => $values['event']];
++        if ($values['muted']) {
++            DB::table('business_notification_event_mutes')->insertOrIgnore($keys + ['created_at' => now(), 'updated_at' => now()]);
++        } else {
++            DB::table('business_notification_event_mutes')->where($keys)->delete();
++        }
++
++        return back()->with('success', t('Personal alert preference saved.', 'ব্যক্তিগত সতর্কতার সেটিংস সংরক্ষিত।'));
++    }
+ }
+diff --git a/app/Http/Controllers/Public/Business/Admin/Settings/Business/Notifications/NotificationManagementController.php b/app/Http/Controllers/Public/Business/Admin/Settings/Notifications/NotificationManagement/NotificationManagementController.php
+similarity index 74%
+rename from app/Http/Controllers/Public/Business/Admin/Settings/Business/Notifications/NotificationManagementController.php
+rename to app/Http/Controllers/Public/Business/Admin/Settings/Notifications/NotificationManagement/NotificationManagementController.php
+index aa98abd..4cd81ad 100644
+--- a/app/Http/Controllers/Public/Business/Admin/Settings/Business/Notifications/NotificationManagementController.php
++++ b/app/Http/Controllers/Public/Business/Admin/Settings/Notifications/NotificationManagement/NotificationManagementController.php
+@@ -1,22 +1,32 @@
+ <?php
+-namespace App\Http\Controllers\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Http\Controllers\Public\Business\Admin\Settings\Notifications\NotificationManagement;
+ use App\Http\Controllers\Controller;
++use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
+ use App\Models\{Business,BusinessUser};
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationPolicy,NotificationChannels,MobilePushChannel,TwilioNotificationProvider,NotificationAutomation,NotificationHealth,OwnerReportDigest,NotificationDeliveryQueue};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationPolicy,NotificationService,NotificationChannels,MobilePushChannel,TwilioNotificationProvider,NotificationAutomation,NotificationHealth,OwnerReportDigest,NotificationDeliveryQueue};
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Validation\Rule;
+ final class NotificationManagementController extends Controller
+ {
+-    private function context(Request $r,bool $owner=true): array
++    private function context(Request $r, string $action = 'view'): array
+     {
+-        $b=$r->attributes->get('current_business');$u=$r->user('business_admin');
+-        abort_unless($b instanceof Business&&$u instanceof BusinessUser&&(int)$u->business_id===(int)$b->id&&$b->is_active&&$b->approval_status==='Approved'&&$u->is_active&&$u->approval_status==='Approved'&&(!$owner||($u->isOwnerOf($b)&&(int)$u->role?->business_id===(int)$b->id&&$u->role?->is_active&&$u->role?->approval_status==='Approved')),403);
+-        abort_unless(NotificationPolicy::ready(),503,'Run notification phase 5 migration.');return [$b,$u];
++        $business = $r->attributes->get('current_business');
++        $user = $r->user('business_admin');
++        abort_unless($business instanceof Business && $user instanceof BusinessUser
++            && NotificationService::eligibleUser($business, $user) && $user->isOwnerOf($business), 403);
++        app(Access::class)->check($r, 'settings', 'notifications', 'notification-management', $action);
++        abort_unless(NotificationPolicy::ready(), 503, 'Run notification phase 5 migration.');
++
++        return [$business, $user];
+     }
+     public function index(Request $r)
+     {
+-        [$business,$user]=$this->context($r);$catalog=NotificationPolicy::catalog();
++        [$business,$user]=$this->context($r);
++        if ($r->routeIs('business.admin.settings.business.notifications.management')) {
++            return redirect()->route('business.admin.settings.notifications.notification-management.index', ['business' => $business->domain] + $r->query());
++        }
++        $catalog=NotificationPolicy::catalog();
+         $filters=$r->validate(['module'=>'nullable|string|max:60','menu'=>'nullable|string|max:60','child'=>'nullable|string|max:60','event'=>'nullable|in:'.implode(',',array_keys($catalog)),'channel'=>'nullable|in:'.implode(',',NotificationPolicy::CHANNELS),'status'=>'nullable|in:queued,processing,accepted,skipped,expired,uncertain,failed','provider_status'=>'nullable|in:accepted,scheduled,queued,sending,sent,delivered,read,failed,undelivered,canceled']);
+         $automationReady=NotificationAutomation::ready();$automation=$automationReady?DB::table(NotificationAutomation::TABLE)->where('business_id',$business->id)->first():null;$automation=(object)array_replace(NotificationAutomation::defaults(),(array)$automation);
+         $health=$automationReady?NotificationHealth::read():[];$providerMonitoring=(bool)config('business_notifications.phone.status_monitor_enabled');
+@@ -36,11 +46,11 @@ final class NotificationManagementController extends Controller
+         $logs=$q->when($automationReady&&!empty($filters['provider_status']),fn($q)=>$q->where('provider_status',$filters['provider_status']))->when(!empty($filters['channel']),fn($q)=>$q->where('channel',$filters['channel']))->when(!empty($filters['status']),fn($q)=>$q->where('status',$filters['status']))->orderByDesc('id')->paginate(25,$columns,'delivery_page')->withQueryString();
+         $provider=['pusher'=>NotificationChannels::pusherReady(),'web_push'=>NotificationChannels::pushReady(),'mobile_push'=>MobilePushChannel::configured(),'email'=>(bool)config('business_notifications.email.enabled'),'whatsapp'=>TwilioNotificationProvider::configured('whatsapp'),'sms'=>TwilioNotificationProvider::configured('sms')];
+         $members=$event&&!$catalog[$event]['approval']?BusinessUser::where('business_id',$business->id)->where('is_active',true)->where('approval_status','Approved')->orderBy('id')->get():collect();
+-        return view('public.business.admin.settings.business.notifications.management',compact('members','business','user','catalog','rules','event','modules','menus','children','filtered','stats','logs','provider','filters','automationReady','automation','health','providerMonitoring','oldestQueued','providerStats','queueHealth'));
++        return view('public.business.admin.settings.notifications.notification-management.index',compact('members','business','user','catalog','rules','event','modules','menus','children','filtered','stats','logs','provider','filters','automationReady','automation','health','providerMonitoring','oldestQueued','providerStats','queueHealth'));
+     }
+     public function save(Request $r)
+     {
+-        [$b,$u]=$this->context($r);$catalog=NotificationPolicy::catalog();
++        [$b,$u]=$this->context($r, 'update');$catalog=NotificationPolicy::catalog();
+         $v=$r->validate(['event'=>['required',Rule::in(array_keys($catalog))],'reset'=>'nullable|boolean','enabled'=>'nullable|boolean','recipient_mode'=>'nullable|in:default,owner,selected','recipient_user_ids'=>'nullable|array|max:200','recipient_user_ids.*'=>'integer|min:1|distinct','channels'=>'nullable|array|max:6','channels.*'=>['distinct',Rule::in(NotificationPolicy::CHANNELS)],'priority'=>'nullable|integer|min:0|max:2','title'=>'nullable|string|max:100','title_bn'=>'nullable|string|max:100','message'=>'nullable|string|max:180','message_bn'=>'nullable|string|max:180']);
+         $event=$v['event'];$d=$catalog[$event];
+         if(!empty($v['reset'])){DB::table('business_notification_rules')->where('business_id',$b->id)->where('event_type',$event)->delete();}
+@@ -54,22 +64,14 @@ final class NotificationManagementController extends Controller
+             $values=['recipient_user_ids'=>json_encode($selected,JSON_THROW_ON_ERROR),'enabled'=>$d['approval']?true:(bool)($v['enabled']??false),'recipient_mode'=>$mode,'channels'=>json_encode(array_values($channels),JSON_THROW_ON_ERROR),'priority'=>$v['priority']??$d['priority'],'title'=>$v['title']??null,'title_bn'=>$v['title_bn']??null,'message'=>$v['message']??null,'message_bn'=>$v['message_bn']??null,'updated_by'=>$u->id,'updated_at'=>now()];
+             DB::table('business_notification_rules')->upsert([['business_id'=>$b->id,'event_type'=>$event,'created_at'=>now()]+$values],['business_id','event_type'],array_keys($values));
+         }
+-        return redirect()->route('business.admin.settings.business.notifications.management',['business'=>$b->domain,'event'=>$event])->with('success',t('Notification rule saved.','নোটিফিকেশন নিয়ম সংরক্ষিত হয়েছে।'));
++        return redirect()->route('business.admin.settings.notifications.notification-management.index',['business'=>$b->domain,'event'=>$event])->with('success',t('Notification rule saved.','নোটিফিকেশন নিয়ম সংরক্ষিত হয়েছে।'));
+     }
+     public function automation(Request $r)
+     {
+-        [$b,$u]=$this->context($r);abort_unless(NotificationAutomation::ready(),503,'Run notification phase 6 migration.');
++        [$b,$u]=$this->context($r, 'update');abort_unless(NotificationAutomation::ready(),503,'Run notification phase 6 migration.');
+         $v=$r->validate(['daily'=>'nullable|boolean','weekly'=>'nullable|boolean','reminder'=>'nullable|boolean','sales_report'=>'nullable|boolean','stock_report'=>'nullable|boolean','finance_report'=>'nullable|boolean','timezone'=>['required','string','max:64',Rule::in(\DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC))],'run_time'=>'required|date_format:H:i','weekday'=>'required|integer|min:1|max:7','min_age_hours'=>'required|integer|min:1|max:168','retention_days'=>'required|in:0,30,60,90,180,365']);
+         $values=['daily'=>(bool)($v['daily']??false),'weekly'=>(bool)($v['weekly']??false),'reminder'=>(bool)($v['reminder']??false),'sales_report'=>(bool)($v['sales_report']??false),'stock_report'=>(bool)($v['stock_report']??false),'finance_report'=>(bool)($v['finance_report']??false),'timezone'=>$v['timezone'],'run_time'=>$v['run_time'],'weekday'=>(int)$v['weekday'],'min_age_hours'=>(int)$v['min_age_hours'],'retention_days'=>(int)$v['retention_days'],'revision'=>(string)\Illuminate\Support\Str::uuid(),'updated_by'=>$u->id,'updated_at'=>now()];
+         DB::table(NotificationAutomation::TABLE)->upsert([['business_id'=>$b->id,'created_at'=>now()]+$values],['business_id'],array_keys($values));
+-        return redirect()->route('business.admin.settings.business.notifications.management',['business'=>$b->domain])->with('success',t('Automation settings saved.','অটোমেশন সেটিংস সংরক্ষিত।'));
+-    }
+-    public function mute(Request $r)
+-    {
+-        [$b,$u]=$this->context($r,false);$v=$r->validate(['event'=>['required',Rule::in(array_keys(NotificationPolicy::catalog()))],'muted'=>'required|boolean']);
+-        $keys=['business_id'=>$b->id,'business_user_id'=>$u->id,'event_type'=>$v['event']];
+-        if($v['muted'])DB::table('business_notification_event_mutes')->insertOrIgnore($keys+['created_at'=>now(),'updated_at'=>now()]);
+-        else DB::table('business_notification_event_mutes')->where($keys)->delete();
+-        return back()->with('success',t('Personal alert preference saved.','ব্যক্তিগত সতর্কতার সেটিংস সংরক্ষিত।'));
++        return redirect()->route('business.admin.settings.notifications.notification-management.index',['business'=>$b->domain])->with('success',t('Automation settings saved.','অটোমেশন সেটিংস সংরক্ষিত।'));
+     }
+ }
+diff --git a/app/Http/Middleware/BusinessApprovalContext.php b/app/Http/Middleware/BusinessApprovalContext.php
+index f81c8e9..deb2396 100644
+--- a/app/Http/Middleware/BusinessApprovalContext.php
++++ b/app/Http/Middleware/BusinessApprovalContext.php
+@@ -5,6 +5,7 @@ use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalRegist
+ use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalScopeResolver;
+ use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\DeferredApprovalService;
+ use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
+ use Closure;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\Auth;
+@@ -20,7 +21,7 @@ class BusinessApprovalContext
+     {
+         if ($request->routeIs('business.admin.branch-context.switch')) return $next($request);
+         // Personal notices and owner-only notification policy settings are non-posting operations, never approval documents.
+-        if (in_array((string)$request->route()?->getName(), array_merge(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::personalWrites(),\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::managementWrites()),true)) return $next($request);
++        if (in_array((string)$request->route()?->getName(), array_merge(NotificationRoutes::personalWrites(),NotificationRoutes::managementWrites()),true)) return $next($request);
+         // The branch day service authorizes and refuses any conflicting approval policy; do not replay closure requests.
+         if ($request->routeIs('business.admin.settings.business.business-date.branch.update','business.admin.settings.business.business-date.branch.close')) return $next($request);
+         if ($request->isMethod('GET') || $request->isMethod('HEAD') || $request->isMethod('OPTIONS')) return $next($request);
+diff --git a/app/Services/Authority/Admin/PlatformSettings/Notifications/Inbox/PlatformNoticeService.php b/app/Services/Authority/Admin/PlatformSettings/Notifications/Inbox/PlatformNoticeService.php
+index 5d1ad6d..615aa83 100644
+--- a/app/Services/Authority/Admin/PlatformSettings/Notifications/Inbox/PlatformNoticeService.php
++++ b/app/Services/Authority/Admin/PlatformSettings/Notifications/Inbox/PlatformNoticeService.php
+@@ -2,7 +2,7 @@
+ namespace App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox;
+ use App\Models\{Business,BusinessSubscription,BusinessUser};
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\Templates\PlatformTemplates;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationService;
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationService;
+ use Illuminate\Support\Facades\{DB,Schema};
+ use Carbon\CarbonImmutable;
+ final class PlatformNoticeService
+diff --git a/app/Services/Public/Business/Admin/Configurations/Branch/BranchAccess.php b/app/Services/Public/Business/Admin/Configurations/Branch/BranchAccess.php
+index 4ddb9e4..fb66abc 100644
+--- a/app/Services/Public/Business/Admin/Configurations/Branch/BranchAccess.php
++++ b/app/Services/Public/Business/Admin/Configurations/Branch/BranchAccess.php
+@@ -155,6 +155,10 @@ final class BranchAccess
+         if($global){$map['finance']['banking'][]='bank-transfers';$map['finance']['financial-reports'][]='balance-sheet';}
+         if($global){$map['configurations']+=['branch'=>[],'warehouse'=>[]];$map['approval']['approval-workflows']=[];$map['settings']=['locations'=>['warehouses']];}
+         $map['settings']['business']=['business-date'];
++        $map['settings']['notifications'] = ['my-notifications'];
++        if ($global) {
++            $map['settings']['notifications'][] = 'notification-management';
++        }
+         if($global)$map['settings']['audit']=['activity-logs'];
+         $map['hr']=['employees'=>['employee-list'],'attendance'=>['daily-attendance']];
+         return $modules->map(function($module)use($map){
+diff --git a/app/Services/Public/Business/Admin/Configurations/Branch/BranchRoutePolicy.php b/app/Services/Public/Business/Admin/Configurations/Branch/BranchRoutePolicy.php
+index 5a5f148..91968d1 100644
+--- a/app/Services/Public/Business/Admin/Configurations/Branch/BranchRoutePolicy.php
++++ b/app/Services/Public/Business/Admin/Configurations/Branch/BranchRoutePolicy.php
+@@ -1,6 +1,8 @@
+ <?php
+ namespace App\Services\Public\Business\Admin\Configurations\Branch;
+ 
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
++
+ /** Explicit route allowlist shared by runtime and branch:verify. Unknown routes stay primary-only. */
+ final class BranchRoutePolicy
+ {
+@@ -39,15 +41,19 @@ final class BranchRoutePolicy
+         $safe=in_array($name,[
+             'business.admin.dashboard','business.admin.branch-context.switch',
+             'business.admin.approval.pending-approvals.index','business.admin.approval.pending-approvals.decision','business.admin.approval.pending-approvals.notifications.read','business.admin.approval.pending-approvals.reassign',
+-            'business.admin.settings.business.notifications.latest','business.admin.settings.business.notifications.read','business.admin.settings.business.notifications.read-all','business.admin.settings.business.notifications.index','business.admin.settings.business.notifications.preferences','business.admin.settings.business.notifications.pusher-auth','business.admin.settings.business.notifications.push-subscribe','business.admin.settings.business.notifications.push-unsubscribe','business.admin.settings.business.notifications.push-refresh','business.admin.settings.business.notifications.mobile-register','business.admin.settings.business.notifications.mobile-refresh','business.admin.settings.business.notifications.mobile-revoke','business.admin.settings.business.notifications.mobile-revoke-all','business.admin.settings.business.notifications.phone-start','business.admin.settings.business.notifications.phone-check','business.admin.settings.business.notifications.phone-consent','business.admin.settings.business.notifications.phone-forget','business.admin.settings.business.notifications.event-mute','business.admin.settings.business.profile.password'],true);
++            'business.admin.settings.business.profile.password',
++            'business.admin.settings.notifications.my-notifications.index','business.admin.settings.notifications.my-notifications.latest',
++            'business.admin.settings.business.notifications.index','business.admin.settings.business.notifications.latest'],true)
++            || in_array($name, NotificationRoutes::personalWrites(), true);
+         $management=in_array($name,[
+-            'business.admin.settings.business.notifications.management','business.admin.settings.business.notifications.management-save','business.admin.settings.business.notifications.automation-save',
++            'business.admin.settings.notifications.notification-management.index','business.admin.settings.business.notifications.management',
+             'business.admin.authorization.users.branch-access.update',
+             'business.admin.configurations.branch.index','business.admin.configurations.branch.store','business.admin.configurations.branch.update',
+             'business.admin.configurations.warehouse.index','business.admin.configurations.warehouse.store','business.admin.configurations.warehouse.update',
+             'business.admin.settings.locations.warehouses.index','business.admin.settings.locations.warehouses.store','business.admin.settings.locations.warehouses.update',
+             'business.admin.approval.approval-workflows.index','business.admin.approval.approval-workflows.store','business.admin.approval.approval-workflows.update',
+-            'business.admin.settings.audit.activity-logs.index','business.admin.settings.audit.activity-logs.record'],true);
++            'business.admin.settings.audit.activity-logs.index','business.admin.settings.audit.activity-logs.record'],true)
++            || in_array($name, NotificationRoutes::managementWrites(), true);
+         return $management?'management':($scoped?'scoped':($safe?'personal':'legacy-primary'));
+     }
+ }
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationRoutes.php b/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationRoutes.php
+deleted file mode 100644
+index 66edb15..0000000
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationRoutes.php
++++ /dev/null
+@@ -1,7 +0,0 @@
+-<?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
+-final class NotificationRoutes
+-{
+-    public static function personalWrites(): array {return array_map(fn($name)=>'business.admin.settings.business.notifications.'.$name,['read','read-all','preferences','pusher-auth','push-subscribe','push-unsubscribe','push-refresh','mobile-register','mobile-refresh','mobile-revoke','mobile-revoke-all','phone-start','phone-check','phone-consent','phone-forget','event-mute']);}
+-    public static function managementWrites(): array {return ['business.admin.settings.business.notifications.management-save','business.admin.settings.business.notifications.automation-save'];}
+-}
+diff --git a/app/Services/Public/Business/Admin/Settings/NavigationManagement/BusinessNavigation.php b/app/Services/Public/Business/Admin/Settings/NavigationManagement/BusinessNavigation.php
+index 25491fe..4da4d1d 100644
+--- a/app/Services/Public/Business/Admin/Settings/NavigationManagement/BusinessNavigation.php
++++ b/app/Services/Public/Business/Admin/Settings/NavigationManagement/BusinessNavigation.php
+@@ -15,6 +15,7 @@ use App\Models\Module;
+ use App\Models\SubscriptionPlanChildMenu;
+ use App\Models\SubscriptionPlanMenu;
+ use App\Models\SubscriptionPlanModule;
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationService;
+ use Illuminate\Support\Collection;
+ 
+ /**
+@@ -93,16 +94,20 @@ class BusinessNavigation
+             ->where('is_active', true)->where('approval_status', 'Approved')
+             ->whereIn('id', array_keys($allowed['module']))
+             ->orderBy('sort_order')->orderBy('id')->get()
+-            ->filter(function ($module) use ($allowed, $overrides, $user, $owner, $access) {
++            ->filter(function ($module) use ($allowed, $overrides, $user, $owner, $access, $business) {
+                 if (($overrides['module'][(int) $module->id] ?? true) === false) {
+                     return false;
+                 }
+ 
+-                $menus = $module->menus->filter(function ($menu) use ($module, $allowed, $overrides, $user, $owner, $access) {
++                $menus = $module->menus->filter(function ($menu) use ($module, $allowed, $overrides, $user, $owner, $access, $business) {
+                     if (! isset($allowed['menu'][(int) $menu->id])
+                         || ($overrides['menu'][(int) $menu->id] ?? true) === false) {
+                         return false;
+                     }
++                    $notificationMenu = $module->slug === 'settings' && $menu->slug === 'notifications';
++                    if ($notificationMenu && $user && !NotificationService::eligibleUser($business, $user)) {
++                        return false;
++                    }
+ 
+                     // A parent with children must never become a clickable leaf just
+                     // because all of its child permissions were filtered out.
+@@ -117,7 +122,7 @@ class BusinessNavigation
+                             && $permission->child_menu_id === null);
+                     }
+ 
+-                    $children = $menu->children->filter(function ($child) use ($module, $menu, $allowed, $overrides, $user, $owner, $access) {
++                    $children = $menu->children->filter(function ($child) use ($module, $menu, $allowed, $overrides, $user, $owner, $access, $notificationMenu) {
+                         if (! isset($allowed['child'][(int) $child->id])
+                             || ($overrides['child'][(int) $child->id] ?? true) === false) {
+                             return false;
+@@ -125,6 +130,9 @@ class BusinessNavigation
+                         if (! $user || $owner) {
+                             return true;
+                         }
++                        if ($notificationMenu && $child->slug === 'notification-management') {
++                            return false;
++                        }
+ 
+                         return $access->contains(fn ($permission) => (int) $permission->module_id === (int) $module->id
+                             && (int) $permission->menu_id === (int) $menu->id
+diff --git a/app/Services/Public/Business/Admin/Settings/NavigationManagement/SidebarNavigation.php b/app/Services/Public/Business/Admin/Settings/NavigationManagement/SidebarNavigation.php
+index 26f661a..99d30db 100644
+--- a/app/Services/Public/Business/Admin/Settings/NavigationManagement/SidebarNavigation.php
++++ b/app/Services/Public/Business/Admin/Settings/NavigationManagement/SidebarNavigation.php
+@@ -13,8 +13,26 @@ final class SidebarNavigation
+     {
+         $business=$request->attributes->get('current_business');
+         if(!$business instanceof Business || !$actor || (int)$actor->business_id!==(int)$business->id)return collect();
+-        $tree=app(BusinessNavigation::class)->forBusiness($business,$actor);
+-        return app(BranchAccess::class)->visibleNavigation($business,$actor,$tree);
++        $tree = app(BusinessNavigation::class)->forBusiness($business, $actor);
++        $visible = app(BranchAccess::class)->visibleNavigation($business, $actor, $tree);
++        $request->attributes->set($this->treeKey($request, $business, $actor), $visible);
++        return $visible;
++    }
++
++    public function hasChild(Request $request, ?BusinessUser $actor, string $module, string $menu, string $child): bool
++    {
++        $business = $request->attributes->get('current_business');
++        if (!$business instanceof Business || !$actor || (int) $actor->business_id !== (int) $business->id) {
++            return false;
++        }
++        $tree = $request->attributes->get($this->treeKey($request, $business, $actor)) ?? $this->forRequest($request, $actor);
++        return $tree->firstWhere('slug', $module)
++            ?->menus->firstWhere('slug', $menu)?->children->contains('slug', $child) ?? false;
++    }
++
++    private function treeKey(Request $request, Business $business, BusinessUser $actor): string
++    {
++        return 'sidebar_navigation.'.$business->id.'.'.$actor->id.'.'.$request->attributes->get('current_branch')?->id;
+     }
+ 
+     public static function activeScope(Request $request): array
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/MobilePushChannel.php b/app/Services/Public/Business/Admin/Settings/Notifications/MobilePushChannel.php
+similarity index 98%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/MobilePushChannel.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/MobilePushChannel.php
+index ec5c19b..759f2ff 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/MobilePushChannel.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/MobilePushChannel.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ 
+ use App\Models\{Business,BusinessUser};
+ use Illuminate\Support\Facades\{Crypt,DB,Http};
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/MobilePushDevices.php b/app/Services/Public/Business/Admin/Settings/Notifications/MobilePushDevices.php
+similarity index 97%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/MobilePushDevices.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/MobilePushDevices.php
+index 544af7a..ffb235b 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/MobilePushDevices.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/MobilePushDevices.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ 
+ use App\Models\{Business,BusinessUser};
+ use Illuminate\Support\Facades\{Crypt,DB,Schema};
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationAutomation.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationAutomation.php
+similarity index 97%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationAutomation.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationAutomation.php
+index 42786fb..47b69b2 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationAutomation.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationAutomation.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use App\Models\{Business,BusinessUser};
+ use Illuminate\Support\Facades\{DB,Schema};
+ use Carbon\CarbonImmutable;
+@@ -70,7 +70,7 @@ final class NotificationAutomation
+             $count=(clone $q)->count();if(!$count)return null;
+             $unread=(clone $q)->whereNull('read_at')->count();
+             $from=$period['start']->setTimezone($s->timezone)->toDateString();$to=$period['end']->setTimezone($s->timezone)->subDay()->toDateString();
+-            $message="$from – $to: $count notifications ($unread unread at summary time).";$bn="$from – $to: $count টি নোটিফিকেশন (সারসংক্ষেপের সময় $unread টি অপঠিত)।";$url='/settings/business/notifications';
++            $message="$from – $to: $count notifications ($unread unread at summary time).";$bn="$from – $to: $count টি নোটিফিকেশন (সারসংক্ষেপের সময় $unread টি অপঠিত)।";$url=NotificationRoutes::INBOX_PATH;
+         }
+         return ['title'=>$d['title'],'title_bn'=>$d['title_bn'],'message'=>$message,'message_bn'=>$bn,'module'=>$kind==='reminder'?'approval':'settings','event'=>$event,'url'=>$url,'automation_day'=>$period['day']];
+     }
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationChannels.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationChannels.php
+similarity index 96%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationChannels.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationChannels.php
+index 997a59e..1690283 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationChannels.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationChannels.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ 
+ use App\Models\{Business,BusinessUser};
+ use Illuminate\Support\Facades\{Crypt,DB,Mail};
+@@ -54,7 +54,7 @@ final class NotificationChannels
+         // web-push-php v11 uses a PSR-18 client. No redirects to untrusted endpoints.
+         $client=new \GuzzleHttp\Client(['timeout'=>10,'connect_timeout'=>5,'allow_redirects'=>false]);
+         $push=new \Minishlink\WebPush\WebPush(['VAPID'=>['subject'=>$c['subject'],'publicKey'=>$c['public_key'],'privateKey'=>$c['private_key']]],['TTL'=>900,'urgency'=>'normal'],$client);
+-        $report=$push->sendOneNotification(\Minishlink\WebPush\Subscription::create($data),json_encode(['id'=>$notice->id,'title'=>'ERP notification','body'=>'You have a new notification. Open your business portal.','url'=>'/settings/business/notifications'],JSON_THROW_ON_ERROR));
++        $report=$push->sendOneNotification(\Minishlink\WebPush\Subscription::create($data),json_encode(['id'=>$notice->id,'title'=>'ERP notification','body'=>'You have a new notification. Open your business portal.','url'=>NotificationRoutes::INBOX_PATH],JSON_THROW_ON_ERROR));
+         if($report->isSubscriptionExpired()){DB::table('business_push_subscriptions')->where('id',$sub->id)->where('session_hash',$sub->session_hash)->update(['revoked_at'=>now(),'updated_at'=>now()]);return 'expired';}
+         if(!$report->isSuccess())throw new \RuntimeException('web_push_provider_error');
+         return 'accepted';
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationDeliveryQueue.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationDeliveryQueue.php
+similarity index 98%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationDeliveryQueue.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationDeliveryQueue.php
+index daee78f..195bdc9 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationDeliveryQueue.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationDeliveryQueue.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+ 
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationHealth.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationHealth.php
+similarity index 91%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationHealth.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationHealth.php
+index bb64fd2..48ea5a9 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationHealth.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationHealth.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use Illuminate\Support\Facades\DB;
+ final class NotificationHealth
+ {
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationMaintenance.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationMaintenance.php
+similarity index 97%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationMaintenance.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationMaintenance.php
+index 9dbce49..cd11775 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationMaintenance.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationMaintenance.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use Illuminate\Support\Facades\DB;
+ final class NotificationMaintenance
+ {
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationPolicy.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationPolicy.php
+similarity index 95%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationPolicy.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationPolicy.php
+index 51b5dd0..f01952e 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationPolicy.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationPolicy.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use App\Models\{Business,BusinessUser};
+ use Illuminate\Support\Facades\{DB,Schema};
+ final class NotificationPolicy
+@@ -17,7 +17,7 @@ final class NotificationPolicy
+         $out=[];
+         foreach(self::APPROVAL as $key=>$label)$out['approval.'.$key]=['module'=>'approval','menu'=>'pending-approvals','child'=>null,'title'=>$label[0],'title_bn'=>$label[1],'approval'=>true,'owner_only'=>false,'external'=>true,'priority'=>in_array($key,['overdue','escalated'],true)?2:1];
+         foreach(OperationalEventRegistry::EVENTS as $key=>$d)$out[$key]=['module'=>$d[0],'menu'=>$d[1],'child'=>$d[2],'title'=>$d[4],'title_bn'=>$d[5],'approval'=>false,'owner_only'=>$d[7],'external'=>$d[6],'priority'=>str_ends_with($key,'.overdue')?2:($d[6]?1:0)];
+-        foreach(['automation.daily-summary'=>['Daily notification summary','দৈনিক নোটিফিকেশন সারসংক্ষেপ'],'automation.weekly-summary'=>['Weekly notification summary','সাপ্তাহিক নোটিফিকেশন সারসংক্ষেপ'],'automation.approval-reminder'=>['Pending approval reminder','অপেক্ষমাণ অনুমোদনের রিমাইন্ডার']] as $key=>$label)$out[$key]=['module'=>'settings','menu'=>'business','child'=>'notifications','title'=>$label[0],'title_bn'=>$label[1],'approval'=>false,'owner_only'=>false,'external'=>false,'priority'=>$key==='automation.approval-reminder'?1:0];
++        foreach(['automation.daily-summary'=>['Daily notification summary','দৈনিক নোটিফিকেশন সারসংক্ষেপ'],'automation.weekly-summary'=>['Weekly notification summary','সাপ্তাহিক নোটিফিকেশন সারসংক্ষেপ'],'automation.approval-reminder'=>['Pending approval reminder','অপেক্ষমাণ অনুমোদনের রিমাইন্ডার']] as $key=>$label)$out[$key]=['module'=>'settings','menu'=>'notifications','child'=>'my-notifications','title'=>$label[0],'title_bn'=>$label[1],'approval'=>false,'owner_only'=>false,'external'=>false,'priority'=>$key==='automation.approval-reminder'?1:0];
+         foreach(OwnerReportDigest::DEFINITIONS as $event=>$d)$out[$event]=['module'=>$d[0],'menu'=>$d[1],'child'=>$d[2],'title'=>$d[3],'title_bn'=>$d[4],'approval'=>false,'owner_only'=>true,'external'=>false,'priority'=>0];
+         return $out;
+     }
+diff --git a/app/Services/Public/Business/Admin/Settings/Notifications/NotificationRoutes.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationRoutes.php
+new file mode 100644
+index 0000000..a86ae25
+--- /dev/null
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationRoutes.php
+@@ -0,0 +1,39 @@
++<?php
++
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
++
++final class NotificationRoutes
++{
++    // Used in stored notifications and push messages on the recipient's business host.
++    public const INBOX_PATH = '/settings/notifications/my-notifications';
++
++    private const PERSONAL_PREFIX = 'business.admin.settings.notifications.my-notifications.';
++    private const MANAGEMENT_PREFIX = 'business.admin.settings.notifications.notification-management.';
++    private const LEGACY_PREFIX = 'business.admin.settings.business.notifications.';
++
++    public static function personalWrites(): array
++    {
++        $names = [];
++        foreach ([
++            'read', 'read-all', 'preferences', 'pusher-auth',
++            'push-subscribe', 'push-unsubscribe', 'push-refresh',
++            'mobile-register', 'mobile-refresh', 'mobile-revoke', 'mobile-revoke-all',
++            'phone-start', 'phone-check', 'phone-consent', 'phone-forget', 'event-mute',
++        ] as $action) {
++            $names[] = self::PERSONAL_PREFIX.$action;
++            $names[] = self::LEGACY_PREFIX.$action;
++        }
++
++        return $names;
++    }
++
++    public static function managementWrites(): array
++    {
++        return [
++            self::MANAGEMENT_PREFIX.'save',
++            self::MANAGEMENT_PREFIX.'automation-save',
++            self::LEGACY_PREFIX.'management-save',
++            self::LEGACY_PREFIX.'automation-save',
++        ];
++    }
++}
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationService.php b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationService.php
+similarity index 99%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationService.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/NotificationService.php
+index 2870903..dd1572b 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/NotificationService.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/NotificationService.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ 
+ use App\Models\{Business,BusinessUser};
+ use App\Models\Public\Business\Admin\Approval\PendingApprovals\ApprovalRequest;
+@@ -134,7 +134,7 @@ final class NotificationService
+     public function publishPlatform(Business $b,BusinessUser $u,object $e): void
+     {
+         if((int)$e->business_id!==(int)$b->id||!$u->isOwnerOf($b)||(int)$u->role?->business_id!==(int)$b->id||!$u->role?->is_active||$u->role?->approval_status!=='Approved'||!$u->is_active||$u->approval_status!=='Approved')throw new \LogicException('Invalid platform notice recipient');
+-        $data=['event'=>'platform.'.$e->kind,'title'=>$e->title,'title_bn'=>$e->title_bn,'message'=>$e->message,'message_bn'=>$e->message_bn,'module'=>'platform','priority'=>(int)$e->priority,'url'=>'/settings/business/notifications'];
++        $data=['event'=>'platform.'.$e->kind,'title'=>$e->title,'title_bn'=>$e->title_bn,'message'=>$e->message,'message_bn'=>$e->message_bn,'module'=>'platform','priority'=>(int)$e->priority,'url'=>NotificationRoutes::INBOX_PATH];
+         $id=$this->record($b,$u,'platform:'.$e->id,$data,'platform',null,null,null,now());
+         if(NotificationChannels::pusherReady()&&app(NotificationPolicy::class)->permits($b,$u,$data,'pusher'))DB::table('business_notification_deliveries')->insertOrIgnore(['business_id'=>$b->id,'business_user_id'=>$u->id,'notification_id'=>$id,'channel'=>'pusher','target_id'=>0,'status'=>'queued','attempts'=>0,'available_at'=>now(),'priority'=>(int)$e->priority,'created_at'=>now(),'updated_at'=>now()]);
+     }
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/OperationalEventRegistry.php b/app/Services/Public/Business/Admin/Settings/Notifications/OperationalEventRegistry.php
+similarity index 99%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/OperationalEventRegistry.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/OperationalEventRegistry.php
+index a6eef20..0a8afcb 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/OperationalEventRegistry.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/OperationalEventRegistry.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ 
+ use App\Models\{Business,BusinessUser};
+ use App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess;
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/OperationalNotificationScanner.php b/app/Services/Public/Business/Admin/Settings/Notifications/OperationalNotificationScanner.php
+similarity index 99%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/OperationalNotificationScanner.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/OperationalNotificationScanner.php
+index 79ab592..a203c67 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/OperationalNotificationScanner.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/OperationalNotificationScanner.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ 
+ use App\Models\{Business,BusinessUser};
+ use App\Models\Public\Business\Admin\Settings\Business\BusinessDate\{BusinessDaySetting,BranchDaySetting};
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/OwnerReportDigest.php b/app/Services/Public/Business/Admin/Settings/Notifications/OwnerReportDigest.php
+similarity index 98%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/OwnerReportDigest.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/OwnerReportDigest.php
+index f7141be..2fbed9b 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/OwnerReportDigest.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/OwnerReportDigest.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use App\Models\{Business,BusinessUser};
+ use App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess;
+ use App\Services\Public\Business\Admin\Settings\NavigationManagement\BusinessNavigation;
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneNotificationBudget.php b/app/Services/Public/Business/Admin/Settings/Notifications/PhoneNotificationBudget.php
+similarity index 94%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneNotificationBudget.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/PhoneNotificationBudget.php
+index bf91fd8..f79bbd0 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneNotificationBudget.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/PhoneNotificationBudget.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use Illuminate\Support\Facades\DB;
+ 
+ final class PhoneNotificationBudget
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneNotificationContacts.php b/app/Services/Public/Business/Admin/Settings/Notifications/PhoneNotificationContacts.php
+similarity index 99%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneNotificationContacts.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/PhoneNotificationContacts.php
+index 9ff5210..cf7b8f5 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneNotificationContacts.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/PhoneNotificationContacts.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use App\Models\{Business,BusinessUser};
+ use Illuminate\Support\Facades\{Crypt,DB,Schema};
+ use Illuminate\Support\{Carbon,Str};
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneOptOut.php b/app/Services/Public/Business/Admin/Settings/Notifications/PhoneOptOut.php
+similarity index 96%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneOptOut.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/PhoneOptOut.php
+index 9f136cf..cbd107e 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/PhoneOptOut.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/PhoneOptOut.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use Illuminate\Support\Facades\{DB,Schema};
+ final class PhoneOptOut
+ {
+diff --git a/app/Services/Public/Business/Admin/Settings/Business/Notifications/TwilioNotificationProvider.php b/app/Services/Public/Business/Admin/Settings/Notifications/TwilioNotificationProvider.php
+similarity index 98%
+rename from app/Services/Public/Business/Admin/Settings/Business/Notifications/TwilioNotificationProvider.php
+rename to app/Services/Public/Business/Admin/Settings/Notifications/TwilioNotificationProvider.php
+index 9998601..4d75ad1 100644
+--- a/app/Services/Public/Business/Admin/Settings/Business/Notifications/TwilioNotificationProvider.php
++++ b/app/Services/Public/Business/Admin/Settings/Notifications/TwilioNotificationProvider.php
+@@ -1,5 +1,5 @@
+ <?php
+-namespace App\Services\Public\Business\Admin\Settings\Business\Notifications;
++namespace App\Services\Public\Business\Admin\Settings\Notifications;
+ use Illuminate\Support\Facades\Http;
+ 
+ final class TwilioNotificationProvider
+diff --git a/resources/views/public/business/admin/layout.blade.php b/resources/views/public/business/admin/layout.blade.php
+index 8e295c3..3b65e12 100644
+--- a/resources/views/public/business/admin/layout.blade.php
++++ b/resources/views/public/business/admin/layout.blade.php
+@@ -433,7 +433,7 @@
+ 
+ @include('portals.partials.ui-controls',['adminSearchSelect'=>true])
+ @include('portals.partials.admin-interaction-script')
+-@if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
++@if(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
+ <script src="{{ asset('js/pusher.min.js') }}"></script>
+ @endif
+ @include('public.business.admin.settings.business.profile.partials.header-script')
+diff --git a/resources/views/public/business/admin/settings/business/profile/partials/header.blade.php b/resources/views/public/business/admin/settings/business/profile/partials/header.blade.php
+index b0ac2b1..3339675 100644
+--- a/resources/views/public/business/admin/settings/business/profile/partials/header.blade.php
++++ b/resources/views/public/business/admin/settings/business/profile/partials/header.blade.php
+@@ -17,19 +17,19 @@
+             </span>
+         </a>
+         <div class="saas-header-actions" id="saas-header-actions"
+-             data-notification-url="{{ route('business.admin.settings.business.notifications.latest', ['business'=>$storeCode]) }}"
+-             data-notification-read-all="{{ route('business.admin.settings.business.notifications.read-all', ['business'=>$storeCode]) }}"
+-             @if($adminUser && $business && \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
++             data-notification-url="{{ route('business.admin.settings.notifications.my-notifications.latest', ['business'=>$storeCode]) }}"
++             data-notification-read-all="{{ route('business.admin.settings.notifications.my-notifications.read-all', ['business'=>$storeCode]) }}"
++             @if($adminUser && $business && \App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
+              data-pusher-key="{{ config('business_notifications.pusher.key') }}"
+              data-pusher-cluster="{{ config('business_notifications.pusher.cluster') }}"
+-             data-pusher-channel="{{ \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::channel($business,$adminUser) }}"
+-             data-pusher-auth="{{ route('business.admin.settings.business.notifications.pusher-auth',['business'=>$storeCode]) }}"
++             data-pusher-channel="{{ \App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::channel($business,$adminUser) }}"
++             data-pusher-auth="{{ route('business.admin.settings.notifications.my-notifications.pusher-auth',['business'=>$storeCode]) }}"
+              @endif
+-             @if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pushReady())
++             @if(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pushReady())
+              data-vapid-key="{{ config('business_notifications.web_push.public_key') }}"
+-             data-push-subscribe="{{ route('business.admin.settings.business.notifications.push-subscribe',['business'=>$storeCode]) }}"
+-             data-push-unsubscribe="{{ route('business.admin.settings.business.notifications.push-unsubscribe',['business'=>$storeCode]) }}"
+-             data-push-refresh="{{ route('business.admin.settings.business.notifications.push-refresh',['business'=>$storeCode]) }}"
++             data-push-subscribe="{{ route('business.admin.settings.notifications.my-notifications.push-subscribe',['business'=>$storeCode]) }}"
++             data-push-unsubscribe="{{ route('business.admin.settings.notifications.my-notifications.push-unsubscribe',['business'=>$storeCode]) }}"
++             data-push-refresh="{{ route('business.admin.settings.notifications.my-notifications.push-refresh',['business'=>$storeCode]) }}"
+              @endif>
+             @php($locationOptions=request()->attributes->get('available_branches',collect()))
+             @if($locationOptions->count()>1)
+@@ -59,7 +59,7 @@
+                     </button>
+                 </form>
+             </div>
+-            @include('public.business.admin.settings.business.notifications.partials.bell')
++            @include('public.business.admin.settings.notifications.my-notifications.partials.bell')
+             @if($adminUser)
+                 <div class="saas-popover-anchor" id="saas-profile-anchor">
+                     <button type="button" class="saas-profile-trigger" id="saas-profile-trigger"
+diff --git a/resources/views/public/business/admin/settings/business/notifications/index.blade.php b/resources/views/public/business/admin/settings/notifications/my-notifications/index.blade.php
+similarity index 68%
+rename from resources/views/public/business/admin/settings/business/notifications/index.blade.php
+rename to resources/views/public/business/admin/settings/notifications/my-notifications/index.blade.php
+index 33868e2..4d92e9a 100644
+--- a/resources/views/public/business/admin/settings/business/notifications/index.blade.php
++++ b/resources/views/public/business/admin/settings/notifications/my-notifications/index.blade.php
+@@ -7,19 +7,23 @@
+ </style>
+ @endpush
+ @section('content')
+-@php($noticeBase=route('business.admin.settings.business.notifications.index',['business'=>$business->domain]))
++@php
++    $noticeBase = route('business.admin.settings.notifications.my-notifications.index', ['business' => $business->domain]);
++    $canManageNotifications = $managementReady && $user->isOwnerOf($business)
++        && app(\App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation::class)->hasChild(request(), $user, 'settings', 'notifications', 'notification-management');
++@endphp
+ <div class="workspace-layout cfg-page">
+ @include('public.business.admin.sidebar')
+ <div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div>
+ <main class="workspace-content">
+-<div class="cfg-heading"><button type="button" class="cfg-btn cfg-nav-toggle" data-ws-sidebar-toggle aria-expanded="false">☰ {{ t('Menu','মেনু') }}</button><div><div class="cfg-eyebrow">{{ t('My account','আমার অ্যাকাউন্ট') }}</div><h1>{{ t('Notifications','নোটিফিকেশন') }}</h1></div>@if($managementReady&&$user->isOwnerOf($business))<a class="cfg-btn" href="{{ route('business.admin.settings.business.notifications.management',['business'=>$business->domain]) }}">{{ t('Notification Management','নোটিফিকেশন ব্যবস্থাপনা') }}</a>@endif<span class="ws-mini-count">{{ $unread }} {{ t('Unread','অপঠিত') }}</span></div>
++<div class="cfg-heading"><button type="button" class="cfg-btn cfg-nav-toggle" data-ws-sidebar-toggle aria-expanded="false">☰ {{ t('Menu','মেনু') }}</button><div><div class="cfg-eyebrow">{{ t('Settings / Notifications','সেটিংস / নোটিফিকেশন') }}</div><h1>{{ t('My Notifications','নোটিফিকেশনস') }}</h1></div>@if($canManageNotifications)<a class="cfg-btn" href="{{ route('business.admin.settings.notifications.notification-management.index',['business'=>$business->domain]) }}">{{ t('Notification Management','নোটিফিকেশন ম্যানেজমেন্ট') }}</a>@endif<span class="ws-mini-count">{{ $unread }} {{ t('Unread','অপঠিত') }}</span></div>
+ <div class="notice-layout">
+ <section class="cfg-panel notice-list">
+ <div class="notice-controls"><nav class="notice-tabs" aria-label="{{ t('Filter notifications','নোটিফিকেশন ফিল্টার') }}">
+ @foreach([['all','all',t('All','সব')],['unread','all',t('Unread','অপঠিত')],['all','approval',t('Approvals','অনুমোদন')],['all','operation',t('Operations','কার্যক্রম')],['all','alert',t('Alerts','সতর্কতা')],['all','automation',t('Scheduled','নির্ধারিত')],['all','reports',t('Owner reports','মালিকের রিপোর্ট')],['all','platform',t('Platform','প্ল্যাটফর্ম')]] as [$status,$category,$label])
+ <a class="notice-tab @if(request('status','all')===$status && request('category','all')===$category) active @endif" href="{{ $noticeBase.'?'.http_build_query(compact('status','category')) }}">{{ $label }}</a>
+ @endforeach
+-</nav><form method="POST" action="{{ route('business.admin.settings.business.notifications.read-all',['business'=>$business->domain]) }}">@csrf<button class="cfg-btn" @disabled(!$unread)>{{ t('Mark all as read','সব পড়া হয়েছে') }}</button></form></div>
++</nav><form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.read-all',['business'=>$business->domain]) }}">@csrf<button class="cfg-btn" @disabled(!$unread)>{{ t('Mark all as read','সব পড়া হয়েছে') }}</button></form></div>
+ @forelse($items as $item)
+ <article class="notice-row {{ $item['unread']?'unread':'' }}"><span class="saas-notif-symbol notice-icon">{{ strtoupper(substr($item['module'],0,2)) }}</span><div class="saas-notif-copy"><strong>{{ $item['title'] }} @if($item['priority']>0)<small style="margin-left:5px;color:#a54b18">{{ $item['priority']===2?t('Critical','জরুরি'):t('High','গুরুত্বপূর্ণ') }}</small>@endif @if($item['unread'])<span class="saas-unread-dot" style="display:inline-block;margin-left:5px"></span>@endif</strong><p>{{ $item['message'] }}</p><time>{{ $item['time'] }}</time></div><div class="notice-actions">@if($item['url'])<a class="notice-icon-action" href="{{ $item['url'] }}" title="{{ t('Open notification','নোটিফিকেশন খুলুন') }}" aria-label="{{ t('Open notification','নোটিফিকেশন খুলুন') }}"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></a>@endif @if($item['unread'])<form method="POST" action="{{ $item['read_url'] }}">@csrf<button class="notice-icon-action" title="{{ t('Mark read','পঠিত করুন') }}" aria-label="{{ t('Mark read','পঠিত করুন') }}"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></button></form>@endif</div></article>
+ @empty<div class="notice-empty">{{ t('No notifications to display.','দেখানোর মতো নোটিফিকেশন নেই।') }}</div>@endforelse
+@@ -27,10 +31,10 @@
+ </section>
+ <aside class="notice-side">
+ @if($managementReady)<section><h2>{{ t('Personal event preferences','ব্যক্তিগত ইভেন্ট সেটিংস') }}</h2><p>{{ t('Mute external alerts for a particular event. In-app notices and live updates remain available.','নির্দিষ্ট ইভেন্টের বাহ্যিক সতর্কতা বন্ধ করুন। ইন-অ্যাপ নোটিফিকেশন ও লাইভ আপডেট থাকবে।') }}</p>
+-<form method="POST" action="{{ route('business.admin.settings.business.notifications.event-mute',['business'=>$business->domain]) }}" style="display:grid;gap:8px">@csrf<select class="cfg-input" name="event" aria-label="{{ t('Event','ইভেন্ট') }}" required>@foreach($eventCatalog as $key=>$d)<option value="{{ $key }}">{{ t($d['title'],$d['title_bn']) }}{{ in_array($key,$eventMutes,true)?' · '.t('Muted','বন্ধ'):'' }}</option>@endforeach</select><select class="cfg-input" name="muted" aria-label="{{ t('Preference','পছন্দ') }}"><option value="1">{{ t('Mute external alerts','বাহ্যিক সতর্কতা বন্ধ') }}</option><option value="0">{{ t('Use business defaults','বিজনেস সেটিংস অনুসরণ') }}</option></select><button class="cfg-btn">{{ t('Save preference','সেটিংস সংরক্ষণ') }}</button></form></section>@endif
++<form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.event-mute',['business'=>$business->domain]) }}" style="display:grid;gap:8px">@csrf<select class="cfg-input" name="event" aria-label="{{ t('Event','ইভেন্ট') }}" required>@foreach($eventCatalog as $key=>$d)<option value="{{ $key }}">{{ t($d['title'],$d['title_bn']) }}{{ in_array($key,$eventMutes,true)?' · '.t('Muted','বন্ধ'):'' }}</option>@endforeach</select><select class="cfg-input" name="muted" aria-label="{{ t('Preference','পছন্দ') }}"><option value="1">{{ t('Mute external alerts','বাহ্যিক সতর্কতা বন্ধ') }}</option><option value="0">{{ t('Use business defaults','বিজনেস সেটিংস অনুসরণ') }}</option></select><button class="cfg-btn">{{ t('Save preference','সেটিংস সংরক্ষণ') }}</button></form></section>@endif
+ <section><h2>{{ t('Browser notifications','ব্রাউজার নোটিফিকেশন') }}</h2><p>{{ t('Receive important alerts on this device while your session remains valid.','সেশন বৈধ থাকা পর্যন্ত এই ডিভাইসে গুরুত্বপূর্ণ নোটিফিকেশন পান।') }}</p><p id="erp-push-status" role="status" data-enabled="{{ t('Enabled on this browser','এই ব্রাউজারে চালু') }}" data-disabled="{{ t('Not enabled on this browser','এই ব্রাউজারে চালু নেই') }}" data-expired="{{ t('Enable again to link this session','এই সেশন যুক্ত করতে আবার চালু করুন') }}" data-unsupported="{{ t('HTTPS, browser support and server setup required','HTTPS, ব্রাউজার সাপোর্ট ও সার্ভার সেটআপ প্রয়োজন') }}" data-blocked="{{ t('Blocked in browser settings','ব্রাউজার সেটিংসে বন্ধ') }}" data-error="{{ t('Could not update browser subscription','ব্রাউজার সাবস্ক্রিপশন আপডেট করা যায়নি') }}">{{ t('Checking device…','ডিভাইস যাচাই হচ্ছে…') }}</p><button class="cfg-btn cfg-primary" type="button" id="erp-push-enable">{{ t('Enable browser notifications','ব্রাউজার নোটিফিকেশন চালু করুন') }}</button><button class="cfg-btn" type="button" id="erp-push-disable">{{ t('Disable this device','এই ডিভাইসে বন্ধ করুন') }}</button><small>{{ $deviceCount }} {{ t('active device subscriptions','সক্রিয় ডিভাইস সাবস্ক্রিপশন') }}</small></section>
+-<section><h2>{{ t('Email notifications','ইমেইল নোটিফিকেশন') }}</h2><form method="POST" action="{{ route('business.admin.settings.business.notifications.preferences',['business'=>$business->domain]) }}">@csrf<input type="hidden" name="email" value="0"><label><input type="checkbox" name="email" value="1" @checked($prefs?->email) @disabled(!config('business_notifications.email.enabled')||!$user->email_verified_at)> {{ t('Send me email alerts','ইমেইল নোটিফিকেশন পাঠান') }}</label><p>{{ t('Requires verified email and a configured mail service.','যাচাইকৃত ইমেইল ও মেইল সার্ভিস প্রয়োজন।') }}</p><button class="cfg-btn" style="margin-top:8px">{{ t('Save preference','সেটিংস সংরক্ষণ') }}</button></form></section>
+-<section><h2>{{ t('Mobile notifications','মোবাইল নোটিফিকেশন') }}</h2><p>{{ t('Enable notifications inside the native mobile app. Important alerts can arrive while the app is closed and your linked session remains valid.','নেটিভ মোবাইল অ্যাপে নোটিফিকেশন চালু করুন। সংযুক্ত সেশন বৈধ থাকলে অ্যাপ বন্ধ থাকলেও গুরুত্বপূর্ণ সতর্কতা আসতে পারে।') }}</p><p>{{ $mobileReady?t('Server configured (delivery not tested)','সার্ভার কনফিগার করা হয়েছে (ডেলিভারি পরীক্ষা করা হয়নি)'):t('Firebase or migration setup required','Firebase অথবা মাইগ্রেশন সেটআপ প্রয়োজন') }}</p><small>{{ $mobileDeviceCount }} {{ t('active mobile devices','সক্রিয় মোবাইল ডিভাইস') }}</small><form method="POST" action="{{ route('business.admin.settings.business.notifications.mobile-revoke-all',['business'=>$business->domain]) }}">@csrf<button class="cfg-btn" type="submit" @disabled(!$mobileDeviceCount)>{{ t('Disable all mobile devices','সব মোবাইল ডিভাইসে বন্ধ করুন') }}</button></form></section>
++<section><h2>{{ t('Email notifications','ইমেইল নোটিফিকেশন') }}</h2><form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.preferences',['business'=>$business->domain]) }}">@csrf<input type="hidden" name="email" value="0"><label><input type="checkbox" name="email" value="1" @checked($prefs?->email) @disabled(!config('business_notifications.email.enabled')||!$user->email_verified_at)> {{ t('Send me email alerts','ইমেইল নোটিফিকেশন পাঠান') }}</label><p>{{ t('Requires verified email and a configured mail service.','যাচাইকৃত ইমেইল ও মেইল সার্ভিস প্রয়োজন।') }}</p><button class="cfg-btn" style="margin-top:8px">{{ t('Save preference','সেটিংস সংরক্ষণ') }}</button></form></section>
++<section><h2>{{ t('Mobile notifications','মোবাইল নোটিফিকেশন') }}</h2><p>{{ t('Enable notifications inside the native mobile app. Important alerts can arrive while the app is closed and your linked session remains valid.','নেটিভ মোবাইল অ্যাপে নোটিফিকেশন চালু করুন। সংযুক্ত সেশন বৈধ থাকলে অ্যাপ বন্ধ থাকলেও গুরুত্বপূর্ণ সতর্কতা আসতে পারে।') }}</p><p>{{ $mobileReady?t('Server configured (delivery not tested)','সার্ভার কনফিগার করা হয়েছে (ডেলিভারি পরীক্ষা করা হয়নি)'):t('Firebase or migration setup required','Firebase অথবা মাইগ্রেশন সেটআপ প্রয়োজন') }}</p><small>{{ $mobileDeviceCount }} {{ t('active mobile devices','সক্রিয় মোবাইল ডিভাইস') }}</small><form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.mobile-revoke-all',['business'=>$business->domain]) }}">@csrf<button class="cfg-btn" type="submit" @disabled(!$mobileDeviceCount)>{{ t('Disable all mobile devices','সব মোবাইল ডিভাইসে বন্ধ করুন') }}</button></form></section>
+ <section><h2>{{ t('WhatsApp & SMS alerts','হোয়াটসঅ্যাপ ও এসএমএস সতর্কতা') }}</h2>
+ @if(session('phone_error'))<p role="alert" style="color:#b42318">{{ session('phone_error') }}</p>@endif
+ @if(session('phone_success'))<p role="status">{{ session('phone_success') }}</p>@endif
+@@ -39,20 +43,20 @@
+ @else
+ @if($phoneState['verified'])<p><strong>{{ t('Verified phone','যাচাইকৃত ফোন') }}: {{ $phoneState['masked'] }}</strong></p>@endif
+ @if($phoneVerifyReady)
+-<form method="POST" action="{{ route('business.admin.settings.business.notifications.phone-start',['business'=>$business->domain]) }}" style="display:grid;gap:8px">@csrf<label for="notice-phone">{{ $phoneState['verified']?t('Reverify or change number','নম্বর পুনরায় যাচাই বা পরিবর্তন করুন'):t('Mobile number','মোবাইল নম্বর') }}</label><input id="notice-phone" type="tel" name="phone" class="cfg-input" placeholder="+8801XXXXXXXXX" maxlength="40" autocomplete="tel" required><label><input type="checkbox" name="consent" value="1" required> {{ t('I own this number and agree to receive a verification SMS.','এই নম্বরটি আমার এবং যাচাই এসএমএস পেতে সম্মত।') }}</label><button class="cfg-btn" type="submit">{{ t('Send verification code','যাচাই কোড পাঠান') }}</button></form>
+-@if($phoneState['pending'])<form method="POST" action="{{ route('business.admin.settings.business.notifications.phone-check',['business'=>$business->domain]) }}" style="display:grid;gap:8px;margin-top:10px">@csrf<label for="notice-otp">{{ t('Verification code','যাচাই কোড') }}</label><input id="notice-otp" name="code" class="cfg-input" type="password" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required><button class="cfg-btn cfg-primary" type="submit">{{ t('Verify phone','ফোন যাচাই করুন') }}</button></form>@endif
++<form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.phone-start',['business'=>$business->domain]) }}" style="display:grid;gap:8px">@csrf<label for="notice-phone">{{ $phoneState['verified']?t('Reverify or change number','নম্বর পুনরায় যাচাই বা পরিবর্তন করুন'):t('Mobile number','মোবাইল নম্বর') }}</label><input id="notice-phone" type="tel" name="phone" class="cfg-input" placeholder="+8801XXXXXXXXX" maxlength="40" autocomplete="tel" required><label><input type="checkbox" name="consent" value="1" required> {{ t('I own this number and agree to receive a verification SMS.','এই নম্বরটি আমার এবং যাচাই এসএমএস পেতে সম্মত।') }}</label><button class="cfg-btn" type="submit">{{ t('Send verification code','যাচাই কোড পাঠান') }}</button></form>
++@if($phoneState['pending'])<form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.phone-check',['business'=>$business->domain]) }}" style="display:grid;gap:8px;margin-top:10px">@csrf<label for="notice-otp">{{ t('Verification code','যাচাই কোড') }}</label><input id="notice-otp" name="code" class="cfg-input" type="password" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required><button class="cfg-btn cfg-primary" type="submit">{{ t('Verify phone','ফোন যাচাই করুন') }}</button></form>@endif
+ @else<p>{{ t('Phone verification provider is disabled or not configured.','ফোন যাচাই প্রোভাইডার বন্ধ বা কনফিগার করা হয়নি।') }}</p>@endif
+ @foreach(['whatsapp'=>[t('WhatsApp','হোয়াটসঅ্যাপ'),t('Important operational alerts','গুরুত্বপূর্ণ কার্যক্রমের সতর্কতা')],'sms'=>[t('SMS','এসএমএস'),t('Critical overdue alerts only','শুধু জরুরি বিলম্বের সতর্কতা')]] as $channel=>$labels)
+ <div style="border-top:1px solid #e5e7eb;margin-top:12px;padding-top:12px"><strong>{{ $labels[0] }}</strong><p>{{ $labels[1] }} · {{ $phoneState[$channel]?t('Enabled','চালু'):t('Disabled','বন্ধ') }}</p>
+-<form method="POST" action="{{ route('business.admin.settings.business.notifications.phone-consent',['business'=>$business->domain]) }}" style="display:grid;gap:8px">@csrf<input type="hidden" name="channel" value="{{ $channel }}"><input type="hidden" name="action" value="{{ $phoneState[$channel]?'disable':'enable' }}">
++<form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.phone-consent',['business'=>$business->domain]) }}" style="display:grid;gap:8px">@csrf<input type="hidden" name="channel" value="{{ $channel }}"><input type="hidden" name="action" value="{{ $phoneState[$channel]?'disable':'enable' }}">
+ @if(in_array($channel,$phoneState['blocked']??[],true))<p class="notice-meta">{{ t('Provider opt-out recorded. Contact your administrator after opting in again at the provider.','প্রোভাইডারে অপ্ট-আউট করা হয়েছে। পুনরায় সম্মতি দিয়ে প্রশাসকের সঙ্গে যোগাযোগ করুন।') }}</p>@endif
+ @if(!$phoneState[$channel])<label><input type="checkbox" name="consent" value="1" required @disabled(!$phoneState['verified']||!$phoneChannelReady[$channel]||in_array($channel,$phoneState['blocked']??[],true))> {{ t('I agree to receive ERP alerts through this channel. I can turn it off here at any time.','এই চ্যানেলে ERP সতর্কতা পেতে সম্মত। যেকোনো সময় এখানে বন্ধ করতে পারি।') }}</label>@endif
+ <button class="cfg-btn" type="submit" @disabled(!$phoneState[$channel]&&(!$phoneState['verified']||!$phoneChannelReady[$channel]||in_array($channel,$phoneState['blocked']??[],true)))>{{ $phoneState[$channel]?t('Disable','বন্ধ করুন'):t('Enable','চালু করুন') }} {{ $labels[0] }}</button></form>
+ @if(!$phoneChannelReady[$channel])<small>{{ t('Provider setup required','প্রোভাইডার সেটআপ প্রয়োজন') }}</small>@endif</div>
+ @endforeach
+-<form method="POST" action="{{ route('business.admin.settings.business.notifications.phone-forget',['business'=>$business->domain]) }}" style="margin-top:12px">@csrf<button class="cfg-btn" type="submit">{{ t('Remove phone & disable both channels','ফোন সরান এবং দুই চ্যানেল বন্ধ করুন') }}</button></form>
++<form method="POST" action="{{ route('business.admin.settings.notifications.my-notifications.phone-forget',['business'=>$business->domain]) }}" style="margin-top:12px">@csrf<button class="cfg-btn" type="submit">{{ t('Remove phone & disable both channels','ফোন সরান এবং দুই চ্যানেল বন্ধ করুন') }}</button></form>
+ <small>{{ t('Verification expires after 90 days. Messages are limited and may incur provider charges.','যাচাইয়ের মেয়াদ ৯০ দিন। মেসেজের সীমা আছে এবং প্রোভাইডার চার্জ প্রযোজ্য হতে পারে।') }}</small>
+ @endif</section>
+-<section><h2>{{ t('Live updates','লাইভ আপডেট') }}</h2><p>{{ \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')) ? t('Pusher configured; polling remains a fallback.','Pusher কনফিগার করা হয়েছে; পোলিং বিকল্প হিসেবে থাকবে।') : t('Automatic refresh enabled. Pusher requires setup.','স্বয়ংক্রিয় রিফ্রেশ চালু আছে। Pusher সেটআপ প্রয়োজন।') }}</p></section></aside>
++<section><h2>{{ t('Live updates','লাইভ আপডেট') }}</h2><p>{{ \App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')) ? t('Pusher configured; polling remains a fallback.','Pusher কনফিগার করা হয়েছে; পোলিং বিকল্প হিসেবে থাকবে।') : t('Automatic refresh enabled. Pusher requires setup.','স্বয়ংক্রিয় রিফ্রেশ চালু আছে। Pusher সেটআপ প্রয়োজন।') }}</p></section></aside>
+ </div></main></div>
+ @endsection
+diff --git a/resources/views/public/business/admin/settings/business/notifications/partials/bell.blade.php b/resources/views/public/business/admin/settings/notifications/my-notifications/partials/bell.blade.php
+similarity index 81%
+rename from resources/views/public/business/admin/settings/business/notifications/partials/bell.blade.php
+rename to resources/views/public/business/admin/settings/notifications/my-notifications/partials/bell.blade.php
+index 0004229..c1463e4 100644
+--- a/resources/views/public/business/admin/settings/business/notifications/partials/bell.blade.php
++++ b/resources/views/public/business/admin/settings/notifications/my-notifications/partials/bell.blade.php
+@@ -10,6 +10,8 @@
+         <div class="saas-notif-list" id="saas-notif-list" aria-live="polite">
+             <div class="saas-notif-empty">{{ t('Loading notifications…', 'নোটিফিকেশন লোড হচ্ছে…') }}</div>
+         </div>
+-        <div class="saas-notif-foot"><a style="font-size:12px;font-weight:700;color:var(--primary)" href="{{ route('business.admin.settings.business.notifications.index',['business'=>$storeCode]) }}">{{ t('View all notifications','সব নোটিফিকেশন দেখুন') }}</a></div>
++        @if(app(\App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation::class)->hasChild(request(), $adminUser, 'settings', 'notifications', 'my-notifications'))
++        <div class="saas-notif-foot"><a style="font-size:12px;font-weight:700;color:var(--primary)" href="{{ route('business.admin.settings.notifications.my-notifications.index',['business'=>$storeCode]) }}">{{ t('View all notifications','সব নোটিফিকেশন দেখুন') }}</a></div>
++        @endif
+     </section>
+ </div>
+diff --git a/resources/views/public/business/admin/settings/business/notifications/management.blade.php b/resources/views/public/business/admin/settings/notifications/notification-management/index.blade.php
+similarity index 91%
+rename from resources/views/public/business/admin/settings/business/notifications/management.blade.php
+rename to resources/views/public/business/admin/settings/notifications/notification-management/index.blade.php
+index 952a9c0..023d1c8 100644
+--- a/resources/views/public/business/admin/settings/business/notifications/management.blade.php
++++ b/resources/views/public/business/admin/settings/notifications/notification-management/index.blade.php
+@@ -8,26 +8,26 @@
+ @endpush
+ @section('content')
+ @php
+-$base=route('business.admin.settings.business.notifications.management',['business'=>$business->domain]);
+-$back=route('business.admin.settings.business.notifications.index',['business'=>$business->domain]);
++$base=route('business.admin.settings.notifications.notification-management.index',['business'=>$business->domain]);
++$canViewInbox = app(\App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation::class)->hasChild(request(), $user, 'settings', 'notifications', 'my-notifications');
+ $labels=['pusher'=>t('Pusher','পুশার'),'web_push'=>t('Browser Push','ব্রাউজার পুশ'),'mobile_push'=>t('Mobile Push','মোবাইল পুশ'),'email'=>t('Email','ইমেইল'),'whatsapp'=>t('WhatsApp','হোয়াটসঅ্যাপ'),'sms'=>t('SMS','এসএমএস')];
+ $statusLabels=['queued'=>t('Queued','অপেক্ষমাণ'),'processing'=>t('Processing','প্রক্রিয়াধীন'),'accepted'=>t('Accepted','গৃহীত'),'skipped'=>t('Skipped','বাদ দেওয়া'),'expired'=>t('Expired','মেয়াদ শেষ'),'uncertain'=>t('Uncertain','অনিশ্চিত'),'failed'=>t('Failed','ব্যর্থ')];
+ $priorities=[t('Normal','সাধারণ'),t('High','গুরুত্বপূর্ণ'),t('Critical','জরুরি')];
+ $moduleNames=['approval'=>t('Approval','অনুমোদন'),'purchase'=>t('Purchase','ক্রয়'),'sales'=>t('Sales','বিক্রয়'),'ecommerce'=>t('E-commerce','ই-কমার্স'),'inventory'=>t('Inventory','ইনভেন্টরি'),'restaurant'=>t('Restaurant','রেস্টুরেন্ট'),'finance'=>t('Finance','হিসাব'),'logistics'=>t('Logistics','লজিস্টিকস'),'hr'=>t('HR','মানবসম্পদ'),'settings'=>t('Settings','সেটিংস')];
+-$menuNames=['pending-approvals'=>t('Pending Approvals','অপেক্ষমাণ অনুমোদন'),'purchase-orders'=>t('Purchase Orders','ক্রয় আদেশ'),'receiving'=>t('Receiving','গ্রহণ'),'orders'=>t('Orders','অর্ডার'),'returns'=>t('Returns','রিটার্ন'),'restaurant-pos'=>t('Restaurant POS','রেস্টুরেন্ট POS'),'online-orders'=>t('Online Orders','অনলাইন অর্ডার'),'movements'=>t('Movements','স্টক চলাচল'),'stock'=>t('Stock','স্টক'),'production'=>t('Production','উৎপাদন'),'kitchen-display'=>t('Kitchen Display','কিচেন ডিসপ্লে'),'dining'=>t('Dining','ডাইনিং'),'receivables'=>t('Receivables','প্রাপ্য'),'payables'=>t('Payables','প্রদেয়'),'expenses'=>t('Expenses','খরচ'),'ledger'=>t('Ledger','লেজার'),'banking'=>t('Banking','ব্যাংকিং'),'delivery'=>t('Delivery','ডেলিভারি'),'attendance'=>t('Attendance','উপস্থিতি'),'business'=>t('Business','বিজনেস')];
+-$childNames=['online-order-list'=>t('Online Order List','অনলাইন অর্ডার তালিকা'),'stock-transfer'=>t('Stock Transfer','স্টক ট্রান্সফার'),'stock-adjustment'=>t('Stock Adjustment','স্টক সমন্বয়'),'wastage'=>t('Wastage','অপচয়'),'low-stock'=>t('Low Stock','কম স্টক'),'kitchen-tickets'=>t('Kitchen Tickets','কিচেন টিকিট'),'reservations'=>t('Reservations','রিজার্ভেশন'),'collections'=>t('Collections','আদায়'),'vendor-payments'=>t('Vendor Payments','ভেন্ডর পেমেন্ট'),'expense-list'=>t('Expense List','খরচ তালিকা'),'journal-entries'=>t('Journal Entries','জার্নাল এন্ট্রি'),'bank-transfers'=>t('Bank Transfers','ব্যাংক ট্রান্সফার'),'bank-reconciliation'=>t('Bank Reconciliation','ব্যাংক সমন্বয়'),'delivery-list'=>t('Delivery List','ডেলিভারি তালিকা'),'daily-attendance'=>t('Daily Attendance','দৈনিক উপস্থিতি'),'business-date'=>t('Business Date','বিজনেস তারিখ'),'notifications'=>t('Notifications','নোটিফিকেশন')];
++$menuNames=['pending-approvals'=>t('Pending Approvals','অপেক্ষমাণ অনুমোদন'),'purchase-orders'=>t('Purchase Orders','ক্রয় আদেশ'),'receiving'=>t('Receiving','গ্রহণ'),'orders'=>t('Orders','অর্ডার'),'returns'=>t('Returns','রিটার্ন'),'restaurant-pos'=>t('Restaurant POS','রেস্টুরেন্ট POS'),'online-orders'=>t('Online Orders','অনলাইন অর্ডার'),'movements'=>t('Movements','স্টক চলাচল'),'stock'=>t('Stock','স্টক'),'production'=>t('Production','উৎপাদন'),'kitchen-display'=>t('Kitchen Display','কিচেন ডিসপ্লে'),'dining'=>t('Dining','ডাইনিং'),'receivables'=>t('Receivables','প্রাপ্য'),'payables'=>t('Payables','প্রদেয়'),'expenses'=>t('Expenses','খরচ'),'ledger'=>t('Ledger','লেজার'),'banking'=>t('Banking','ব্যাংকিং'),'delivery'=>t('Delivery','ডেলিভারি'),'attendance'=>t('Attendance','উপস্থিতি'),'business'=>t('Business','বিজনেস'),'notifications'=>t('Notifications','নোটিফিকেশন')];
++$childNames=['online-order-list'=>t('Online Order List','অনলাইন অর্ডার তালিকা'),'stock-transfer'=>t('Stock Transfer','স্টক ট্রান্সফার'),'stock-adjustment'=>t('Stock Adjustment','স্টক সমন্বয়'),'wastage'=>t('Wastage','অপচয়'),'low-stock'=>t('Low Stock','কম স্টক'),'kitchen-tickets'=>t('Kitchen Tickets','কিচেন টিকিট'),'reservations'=>t('Reservations','রিজার্ভেশন'),'collections'=>t('Collections','আদায়'),'vendor-payments'=>t('Vendor Payments','ভেন্ডর পেমেন্ট'),'expense-list'=>t('Expense List','খরচ তালিকা'),'journal-entries'=>t('Journal Entries','জার্নাল এন্ট্রি'),'bank-transfers'=>t('Bank Transfers','ব্যাংক ট্রান্সফার'),'bank-reconciliation'=>t('Bank Reconciliation','ব্যাংক সমন্বয়'),'delivery-list'=>t('Delivery List','ডেলিভারি তালিকা'),'daily-attendance'=>t('Daily Attendance','দৈনিক উপস্থিতি'),'business-date'=>t('Business Date','বিজনেস তারিখ'),'my-notifications'=>t('My Notifications','নোটিফিকেশনস'),'notification-management'=>t('Notification Management','নোটিফিকেশন ম্যানেজমেন্ট')];
+ @endphp
+ <div class="workspace-layout cfg-page">@include('public.business.admin.sidebar')<div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div><main class="workspace-content nm-wrap">
+-<div class="cfg-heading"><button type="button" class="cfg-btn cfg-nav-toggle" data-ws-sidebar-toggle aria-expanded="false">☰ {{ t('Menu','মেনু') }}</button><div><div class="cfg-eyebrow">{{ t('Settings / Business','সেটিংস / বিজনেস') }}</div><h1>{{ t('Notification Management','নোটিফিকেশন ব্যবস্থাপনা') }}</h1><p class="nm-sub">{{ t('Business-wide event rules, channel policies and delivery monitoring.','বিজনেসভিত্তিক ইভেন্ট নিয়ম, চ্যানেল নীতি এবং ডেলিভারি পর্যবেক্ষণ।') }}</p></div><a class="cfg-btn" href="{{ $back }}">{{ t('Notification Center','নোটিফিকেশন সেন্টার') }}</a></div>
++<div class="cfg-heading"><button type="button" class="cfg-btn cfg-nav-toggle" data-ws-sidebar-toggle aria-expanded="false">☰ {{ t('Menu','মেনু') }}</button><div><div class="cfg-eyebrow">{{ t('Settings / Notifications','সেটিংস / নোটিফিকেশন') }}</div><h1>{{ t('Notification Management','নোটিফিকেশন ম্যানেজমেন্ট') }}</h1><p class="nm-sub">{{ t('Business-wide event rules, channel policies and delivery monitoring.','বিজনেসভিত্তিক ইভেন্ট নিয়ম, চ্যানেল নীতি এবং ডেলিভারি পর্যবেক্ষণ।') }}</p></div>@if($canViewInbox)<a class="cfg-btn" href="{{ route('business.admin.settings.notifications.my-notifications.index', ['business' => $business->domain]) }}">{{ t('My Notifications','নোটিফিকেশনস') }}</a>@endif</div>
+ @if(session('success'))<div class="cfg-panel nm-panel" role="status">{{ session('success') }}</div>@endif
+ @if($errors->any())<div class="cfg-panel nm-panel nm-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
+ <section class="cfg-panel nm-panel"><div class="nm-heading"><h2>{{ t('Delivery overview','ডেলিভারি সারসংক্ষেপ') }}</h2><span class="nm-pill">{{ t('Last 30 days','গত ৩০ দিন') }}</span></div><div class="nm-metrics" style="margin-top:12px">@foreach($statusLabels as $key=>$label)<div class="nm-metric"><span>{{ $label }}</span><strong>{{ number_format((int)($stats[$key]??0)) }}</strong></div>@endforeach</div>@php($authorityAllowed=\App\Services\Authority\Admin\PlatformSettings\Notifications\ChannelAccess\AuthorityChannelPolicy::forBusiness((int)$business->id))<div class="nm-provider">@foreach($provider as $key=>$ready)<span class="nm-pill {{ $ready?'nm-good':'nm-warn' }}">{{ $labels[$key] }} · {{ !in_array($key,$authorityAllowed,true)?t('Restricted by authority','অথরিটি কর্তৃক সীমিত'):($ready?t('Configured','কনফিগার করা'):t('Off / setup required','বন্ধ / সেটআপ প্রয়োজন')) }}</span>@endforeach</div><p class="nm-sub">{{ t('Counts are delivery records per target/channel, not unique notices. Accepted means provider acceptance, not confirmed device delivery.','এগুলো ডেলিভারি রেকর্ডের সংখ্যা, আলাদা নোটিফিকেশনের সংখ্যা নয়। গৃহীত মানে প্রোভাইডার গ্রহণ করেছে, ডিভাইসে পৌঁছানো নিশ্চিত নয়।') }}</p></section>
+ @if($automationReady)
+ <section class="cfg-panel nm-panel"><div class="nm-heading"><h2>{{ t('Notification automation','নোটিফিকেশন অটোমেশন') }}</h2><span class="nm-pill">{{ t('Calendar schedules','ক্যালেন্ডার সময়সূচি') }}</span></div><p class="nm-sub">{{ t('Schedules use the selected timezone, not the ERP business date. Configure recipients and channels in the three scheduled event rules below. No missed dates are replayed.','সময়সূচি নির্বাচিত টাইমজোন অনুযায়ী চলে, ERP বিজনেস তারিখ অনুযায়ী নয়। নিচের তিনটি নির্ধারিত ইভেন্ট নিয়মে প্রাপক ও চ্যানেল ঠিক করুন। বাদ পড়া তারিখ পুনরায় পাঠানো হবে না।') }}</p>
+-<form method="POST" action="{{ route('business.admin.settings.business.notifications.automation-save',['business'=>$business->domain]) }}" style="margin-top:14px">@csrf
++<form method="POST" action="{{ route('business.admin.settings.notifications.notification-management.automation-save',['business'=>$business->domain]) }}" style="margin-top:14px">@csrf
+ <div class="nm-checks">@foreach(['daily'=>t('Daily summary','দৈনিক সারসংক্ষেপ'),'weekly'=>t('Weekly summary','সাপ্তাহিক সারসংক্ষেপ'),'reminder'=>t('Pending approval reminder','অপেক্ষমাণ অনুমোদনের রিমাইন্ডার'),'sales_report'=>t('Owner: posted sales snapshot','মালিক: পোস্ট করা বিক্রয়'),'stock_report'=>t('Owner: low stock snapshot','মালিক: কম স্টক'),'finance_report'=>t('Owner: posted expense snapshot','মালিক: পোস্ট করা খরচ')] as $key=>$label)<label><input type="checkbox" name="{{ $key }}" value="1" @checked($automation->{$key})> {{ $label }}</label>@endforeach</div>
+ <div class="nm-grid" style="margin-top:14px"><label>{{ t('Timezone (IANA)','টাইমজোন (IANA)') }}<input class="cfg-input" name="timezone" required maxlength="64" value="{{ $automation->timezone }}" placeholder="Asia/Dhaka"></label><label>{{ t('Scheduled local time','নির্ধারিত স্থানীয় সময়') }}<input class="cfg-input" type="time" name="run_time" value="{{ $automation->run_time }}" required></label><label>{{ t('Weekly run day','সাপ্তাহিক দিন') }}<select class="cfg-input" name="weekday">@foreach([1=>t('Monday','সোমবার'),2=>t('Tuesday','মঙ্গলবার'),3=>t('Wednesday','বুধবার'),4=>t('Thursday','বৃহস্পতিবার'),5=>t('Friday','শুক্রবার'),6=>t('Saturday','শনিবার'),7=>t('Sunday','রবিবার')] as $day=>$label)<option value="{{ $day }}" @selected((int)$automation->weekday===$day)>{{ $label }}</option>@endforeach</select></label><label>{{ t('Minimum idle approval hours','অপেক্ষমাণ অনুমোদনের ন্যূনতম নিষ্ক্রিয় ঘণ্টা') }}<input class="cfg-input" type="number" min="1" max="168" name="min_age_hours" value="{{ $automation->min_age_hours }}" required></label><label>{{ t('Transport metadata retention','পরিবহন মেটাডেটা সংরক্ষণ') }}<select class="cfg-input" name="retention_days">@foreach([0,30,60,90,180,365] as $days)<option value="{{ $days }}" @selected((int)$automation->retention_days===$days)>{{ $days===0?t('Keep indefinitely','অনির্দিষ্টকাল রাখুন'):$days.' '.t('days','দিন') }}</option>@endforeach</select></label></div>
+-<p class="nm-sub">{{ t('After retention, old terminal delivery records lose provider identifiers and claim tokens only. Notices, status counts, uncertain deliveries and deduplication remain intact.','সংরক্ষণকাল শেষে পুরোনো চূড়ান্ত ডেলিভারি রেকর্ড থেকে শুধু প্রোভাইডার আইডি ও ক্লেইম টোকেন সরানো হবে। নোটিফিকেশন, অবস্থা, অনিশ্চিত ডেলিভারি ও ডুপ্লিকেট প্রতিরোধ অক্ষত থাকবে।') }}</p><div class="nm-actions"><button class="cfg-btn cfg-primary">{{ t('Save automation settings','অটোমেশন সেটিংস সংরক্ষণ') }}</button>@foreach(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationAutomation::EVENTS as $kind=>$key)<a class="cfg-btn" href="{{ $base.'?event='.$key.'#event-rule' }}">{{ t($catalog[$key]['title'],$catalog[$key]['title_bn']) }}</a>@endforeach</div></form>
++<p class="nm-sub">{{ t('After retention, old terminal delivery records lose provider identifiers and claim tokens only. Notices, status counts, uncertain deliveries and deduplication remain intact.','সংরক্ষণকাল শেষে পুরোনো চূড়ান্ত ডেলিভারি রেকর্ড থেকে শুধু প্রোভাইডার আইডি ও ক্লেইম টোকেন সরানো হবে। নোটিফিকেশন, অবস্থা, অনিশ্চিত ডেলিভারি ও ডুপ্লিকেট প্রতিরোধ অক্ষত থাকবে।') }}</p><div class="nm-actions"><button class="cfg-btn cfg-primary">{{ t('Save automation settings','অটোমেশন সেটিংস সংরক্ষণ') }}</button>@foreach(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationAutomation::EVENTS as $kind=>$key)<a class="cfg-btn" href="{{ $base.'?event='.$key.'#event-rule' }}">{{ t($catalog[$key]['title'],$catalog[$key]['title_bn']) }}</a>@endforeach</div></form>
+ <p class="nm-sub">{{ t('Last completed occurrences','সর্বশেষ সম্পন্ন সময়সূচি') }}: {{ t('Daily','দৈনিক') }} {{ $automation->last_daily??'—' }} · {{ t('Weekly','সাপ্তাহিক') }} {{ $automation->last_weekly??'—' }} · {{ t('Reminder','রিমাইন্ডার') }} {{ $automation->last_reminder??'—' }} · {{ t('Sales','বিক্রয়') }} {{ $automation->last_sales_report??'—' }} · {{ t('Stock','স্টক') }} {{ $automation->last_stock_report??'—' }} · {{ t('Expenses','খরচ') }} {{ $automation->last_finance_report??'—' }}</p></section>
+ <section class="cfg-panel nm-panel"><div class="nm-heading"><h2>{{ t('System health','সিস্টেম স্বাস্থ্য') }}</h2><span class="nm-pill">{{ t('Shared worker heartbeat','শেয়ার্ড ওয়ার্কার হার্টবিট') }}</span></div><p>{{ t('Queue diagnostics (all ages)','কিউ ডায়াগনস্টিকস (সকল সময়)') }}: {{ t('Due','অপেক্ষমাণ') }} {{ $queueHealth['due'] }} · {{ t('Interrupted','বাধাগ্রস্ত') }} {{ $queueHealth['stale'] }} · {{ t('Expired queued','মেয়াদোত্তীর্ণ কিউ') }} {{ $queueHealth['expired'] }} · {{ t('Uncertain','অনিশ্চিত') }} {{ $queueHealth['uncertain'] }} · {{ t('Oldest due time','সবচেয়ে পুরোনো নির্ধারিত সময়') }} {{ $queueHealth['oldest_due']??'—' }}</p><p class="nm-sub">{{ t('Oldest due queued delivery for this business','এই বিজনেসের সবচেয়ে পুরোনো অপেক্ষমাণ ডেলিভারি') }}: {{ $oldestQueued??'—' }} · {{ t('Twilio status monitor','টুইলিও স্ট্যাটাস মনিটর') }}: {{ $providerMonitoring?t('Enabled','চালু'):t('Disabled','বন্ধ') }}</p><div class="nm-table"><table><thead><tr><th>{{ t('Component','কম্পোনেন্ট') }}</th><th>{{ t('Health','স্বাস্থ্য') }}</th><th>{{ t('Last started','সর্বশেষ শুরু') }}</th><th>{{ t('Last success','সর্বশেষ সফল') }}</th><th>{{ t('Last error','সর্বশেষ ত্রুটি') }}</th></tr></thead><tbody>@foreach(['dispatch'=>[t('Delivery worker','ডেলিভারি ওয়ার্কার'),5],'operations'=>[t('Operational scanner','অপারেশন স্ক্যানার'),5],'automation'=>[t('Automation scheduler','অটোমেশন শিডিউলার'),5],'customers'=>[t('Customer scanner','কাস্টমার স্ক্যানার'),5],'platform'=>[t('Platform scanner','প্ল্যাটফর্ম স্ক্যানার'),5],'provider'=>[t('Provider status','প্রোভাইডার স্ট্যাটাস'),30],'retention'=>[t('Retention task','সংরক্ষণ টাস্ক'),1560]] as $key=>[$label,$age])@php($h=$health[$key]??null)@php($healthy=$h?->last_success_at && (!$h->last_error_at || $h->last_success_at >= $h->last_error_at) && \Illuminate\Support\Carbon::parse($h->last_success_at)->gte(now()->subMinutes($age)))<tr><td>{{ $label }}</td><td><span class="nm-pill {{ $healthy?'nm-good':'nm-warn' }}">{{ $key==='provider'&&!$providerMonitoring?t('Disabled','বন্ধ'):($healthy?t('Recent success','সাম্প্রতিক সফলতা'):t('Review / not run','যাচাই / চালানো হয়নি')) }}</span></td><td>{{ $h?->last_started_at??'—' }}</td><td>{{ $h?->last_success_at??'—' }}</td><td>{{ $h?->last_error_at??'—' }}</td></tr>@endforeach</tbody></table></div><p class="nm-sub">{{ t('Heartbeat shows command activity, not successful external delivery.','হার্টবিট কমান্ডের কার্যক্রম দেখায়, বাহ্যিক ডেলিভারি সফল হয়েছে এমন নিশ্চয়তা নয়।') }}</p></section>
+ @else<section class="cfg-panel nm-panel"><p>{{ t('Run the Phase 6 migration to enable automation.','অটোমেশন চালু করতে Phase 6 মাইগ্রেশন চালান।') }}</p></section>@endif
+@@ -39,11 +39,11 @@ $childNames=['online-order-list'=>t('Online Order List','অনলাইন অ
+ <div class="nm-table"><table><thead><tr><th>{{ t('Event','ইভেন্ট') }}</th><th>{{ t('Scope','পরিধি') }}</th><th>{{ t('Status','অবস্থা') }}</th><th>{{ t('Priority','অগ্রাধিকার') }}</th><th>{{ t('Channels','চ্যানেল') }}</th><th>{{ t('Action','কার্যক্রম') }}</th></tr></thead><tbody>
+ @forelse($filtered as $key=>$d)@php($rule=$rules[$key])<tr><td><span class="nm-event-name">{{ t($d['title'],$d['title_bn']) }}</span><div class="nm-sub">{{ $key }}</div></td><td>{{ implode(' / ',array_filter([$d['module'],$d['menu'],$d['child']])) }}</td><td><span class="nm-pill {{ $rule['enabled']?'nm-good':'nm-warn' }}">{{ $rule['enabled']?t('Enabled','চালু'):t('Disabled','বন্ধ') }}</span></td><td>{{ $priorities[$rule['priority']] }}</td><td>{{ $rule['enabled']?t('In-App','ইন-অ্যাপ'):'—' }} @foreach($rule['channels'] as $ch)<span class="nm-pill">{{ $labels[$ch] }}</span> @endforeach</td><td><a class="cfg-btn" href="{{ $base.'?'.http_build_query(array_merge(array_filter($filters),['event'=>$key])).'#event-rule' }}">{{ t('Configure','কনফিগার') }}</a></td></tr>@empty<tr><td colspan="6">{{ t('No matching event','কোনো ইভেন্ট নেই') }}</td></tr>@endforelse
+ </tbody></table></div></section>
+-@if($event)@php($d=$catalog[$event])@php($rule=$rules[$event])@php($ownerReport=isset(\App\Services\Public\Business\Admin\Settings\Business\Notifications\OwnerReportDigest::DEFINITIONS[$event]))
+-<section class="cfg-panel nm-panel" id="event-rule"><div class="nm-heading"><h2>{{ t('Configure event','ইভেন্ট কনফিগার') }} · {{ t($d['title'],$d['title_bn']) }}</h2><span class="nm-pill">{{ $event }}</span></div><form method="POST" action="{{ route('business.admin.settings.business.notifications.management-save',['business'=>$business->domain]) }}" style="margin-top:14px">@csrf<input type="hidden" name="event" value="{{ $event }}">
++@if($event)@php($d=$catalog[$event])@php($rule=$rules[$event])@php($ownerReport=isset(\App\Services\Public\Business\Admin\Settings\Notifications\OwnerReportDigest::DEFINITIONS[$event]))
++<section class="cfg-panel nm-panel" id="event-rule"><div class="nm-heading"><h2>{{ t('Configure event','ইভেন্ট কনফিগার') }} · {{ t($d['title'],$d['title_bn']) }}</h2><span class="nm-pill">{{ $event }}</span></div><form method="POST" action="{{ route('business.admin.settings.notifications.notification-management.save',['business'=>$business->domain]) }}" style="margin-top:14px">@csrf<input type="hidden" name="event" value="{{ $event }}">
+ <div class="nm-grid"><label>{{ t('In-app event','ইন-অ্যাপ ইভেন্ট') }}<select class="cfg-input" name="enabled" @disabled($d['approval'])><option value="1" @selected($rule['enabled'])>{{ t('Enabled','চালু') }}</option><option value="0" @selected(!$rule['enabled'])>{{ t('Disabled','বন্ধ') }}</option></select></label><label>{{ t('Recipients','প্রাপক') }}<select class="cfg-input" name="recipient_mode" @disabled($d['approval']||$ownerReport) onchange="document.getElementById('nm-members').hidden=this.value!=='selected'"><option value="default" @selected(!$ownerReport&&$rule['recipient_mode']==='default')>{{ $d['approval']?t('Workflow assignee / requester','ওয়ার্কফ্লো অনুমোদনকারী / আবেদনকারী'):($d['owner_only']?t('Eligible owners only','শুধু অনুমতিপ্রাপ্ত মালিক'):t('All eligible recipients','সব অনুমতিপ্রাপ্ত প্রাপক')) }}</option><option value="owner" @selected($ownerReport||$rule['recipient_mode']==='owner')>{{ t('Eligible owners only','শুধু অনুমতিপ্রাপ্ত মালিক') }}</option><option value="selected" @selected(!$ownerReport&&$rule['recipient_mode']==='selected')>{{ t('Selected eligible users','নির্বাচিত অনুমতিপ্রাপ্ত ব্যবহারকারী') }}</option></select></label><label>{{ t('Priority','অগ্রাধিকার') }}<select class="cfg-input" name="priority">@foreach($priorities as $k=>$p)<option value="{{ $k }}" @selected($rule['priority']===$k)>{{ $p }}</option>@endforeach</select></label></div>
+ @if($ownerReport)<p class="nm-sub">{{ t('Reports are restricted to the eligible business owner. Only in-app and Pusher are available.','রিপোর্ট শুধু অনুমোদিত বিজনেস মালিকের জন্য। শুধু ইন-অ্যাপ ও পুশার ব্যবহার করা যাবে।') }}</p>@elseif($d['approval'])<p class="nm-sub">{{ t('Approval in-app notices and workflow recipients cannot be overridden.','অনুমোদনের ইন-অ্যাপ নোটিফিকেশন ও ওয়ার্কফ্লো প্রাপক পরিবর্তন করা যাবে না।') }}</p>@else<div id="nm-members" style="margin-top:12px" @if($rule['recipient_mode']!=='selected') hidden @endif><p class="nm-sub">{{ t('Select up to 200 active users. Only users already eligible for the event receive alerts.','সর্বোচ্চ ২০০ সক্রিয় ব্যবহারকারী নির্বাচন করুন। শুধু আগে থেকেই অনুমতিপ্রাপ্ত প্রাপক সতর্কতা পাবেন।') }}</p><div class="nm-members">@foreach($members as $member)<label><input type="checkbox" name="recipient_user_ids[]" value="{{ $member->id }}" @checked(in_array((int)$member->id,$rule['recipient_user_ids'],true))> {{ $member->name??('#'.$member->id) }} (#{{ $member->id }})</label>@endforeach</div></div>@endif
+-<hr class="nm-divider"><strong>{{ t('Delivery channels','ডেলিভারি চ্যানেল') }}</strong><div class="nm-checks" style="margin-top:10px"><label><input type="checkbox" checked disabled> {{ t('In-App (when enabled)','ইন-অ্যাপ (চালু থাকলে)') }}</label>@foreach($labels as $key=>$label)<label><input type="checkbox" name="channels[]" value="{{ $key }}" @checked(in_array($key,$rule['channels'],true)) @disabled(!in_array($key,\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::allowedChannels($event),true))> {{ $label }}</label>@endforeach</div><p class="nm-sub">{{ t('Provider setup, personal consent, delivery limits and paid-channel allowlists still apply.','প্রোভাইডার সেটআপ, ব্যক্তিগত সম্মতি, ডেলিভারি সীমা ও পেইড চ্যানেলের অনুমোদিত তালিকা কার্যকর থাকবে।') }}</p>
++<hr class="nm-divider"><strong>{{ t('Delivery channels','ডেলিভারি চ্যানেল') }}</strong><div class="nm-checks" style="margin-top:10px"><label><input type="checkbox" checked disabled> {{ t('In-App (when enabled)','ইন-অ্যাপ (চালু থাকলে)') }}</label>@foreach($labels as $key=>$label)<label><input type="checkbox" name="channels[]" value="{{ $key }}" @checked(in_array($key,$rule['channels'],true)) @disabled(!in_array($key,\App\Services\Public\Business\Admin\Settings\Notifications\NotificationPolicy::allowedChannels($event),true))> {{ $label }}</label>@endforeach</div><p class="nm-sub">{{ t('Provider setup, personal consent, delivery limits and paid-channel allowlists still apply.','প্রোভাইডার সেটআপ, ব্যক্তিগত সম্মতি, ডেলিভারি সীমা ও পেইড চ্যানেলের অনুমোদিত তালিকা কার্যকর থাকবে।') }}</p>
+ <hr class="nm-divider"><strong>{{ t('In-app templates','ইন-অ্যাপ টেমপ্লেট') }}</strong><p class="nm-sub">{{ t('Optional plain text. Leave blank for system defaults. Message templates must retain {message}. External messages remain generic.','ঐচ্ছিক সাধারণ লেখা। ডিফল্টের জন্য খালি রাখুন। মেসেজ টেমপ্লেটে {message} রাখুন। বাহ্যিক মেসেজ সাধারণ থাকবে।') }}</p><div class="nm-fields" style="margin-top:12px"><label>{{ t('English title','ইংরেজি শিরোনাম') }}<input class="cfg-input" name="title" maxlength="100" value="{{ old('title',$rule['title']) }}" placeholder="{{ $d['title'] }}"></label><label>{{ t('Bangla title','বাংলা শিরোনাম') }}<input class="cfg-input" name="title_bn" maxlength="100" value="{{ old('title_bn',$rule['title_bn']) }}" placeholder="{{ $d['title_bn'] }}"></label><label>{{ t('English message','ইংরেজি মেসেজ') }}<textarea class="cfg-input" name="message" maxlength="180" rows="3" placeholder="{message}">{{ old('message',$rule['message']) }}</textarea></label><label>{{ t('Bangla message','বাংলা মেসেজ') }}<textarea class="cfg-input" name="message_bn" maxlength="180" rows="3" placeholder="{message}">{{ old('message_bn',$rule['message_bn']) }}</textarea></label></div><div class="nm-actions"><button class="cfg-btn cfg-primary">{{ t('Save rule','নিয়ম সংরক্ষণ') }}</button><button class="cfg-btn" name="reset" value="1" type="submit" formnovalidate>{{ t('Reset to defaults','ডিফল্ট ফিরিয়ে আনুন') }}</button></div></form></section>@endif
+ <section class="cfg-panel nm-panel"><div class="nm-heading"><h2>{{ t('Delivery logs','ডেলিভারি লগ') }}</h2><span class="nm-pill">{{ t('Last 30 days','গত ৩০ দিন') }}</span></div><form class="nm-grid" method="GET" action="{{ $base }}" style="margin-top:12px"><label>{{ t('Channel','চ্যানেল') }}<select class="cfg-input" name="channel"><option value="">{{ t('All channels','সব চ্যানেল') }}</option>@foreach($labels as $key=>$label)<option value="{{ $key }}" @selected(($filters['channel']??'')===$key)>{{ $label }}</option>@endforeach</select></label><label>{{ t('Status','অবস্থা') }}<select class="cfg-input" name="status"><option value="">{{ t('All statuses','সব অবস্থা') }}</option>@foreach($statusLabels as $key=>$label)<option value="{{ $key }}" @selected(($filters['status']??'')===$key)>{{ $label }}</option>@endforeach</select></label>@if($automationReady)<label>{{ t('Provider result','প্রোভাইডার ফলাফল') }}<select class="cfg-input" name="provider_status"><option value="">{{ t('All results','সব ফলাফল') }}</option>@foreach(['accepted','scheduled','queued','sending','sent','delivered','read','failed','undelivered','canceled'] as $result)<option value="{{ $result }}" @selected(($filters['provider_status']??'')===$result)>{{ ucfirst($result) }} ({{ (int)($providerStats[$result]??0) }})</option>@endforeach</select></label>@endif<div style="align-self:end"><button class="cfg-btn">{{ t('Filter logs','লগ ফিল্টার') }}</button></div></form><div class="nm-table"><table><thead><tr><th>ID</th><th>{{ t('Channel','চ্যানেল') }}</th><th>{{ t('Priority','অগ্রাধিকার') }}</th><th>{{ t('Status','অবস্থা') }}</th><th>{{ t('Attempts','চেষ্টা') }}</th><th>{{ t('Failure code','ব্যর্থতার কোড') }}</th><th>{{ t('Provider result','প্রোভাইডার ফলাফল') }}</th><th>{{ t('Created','তৈরি') }}</th><th>{{ t('Updated','আপডেট') }}</th></tr></thead><tbody>@forelse($logs as $log)<tr><td>{{ $log->id }}</td><td>{{ $labels[$log->channel]??$log->channel }}</td><td>{{ $priorities[max(0,min(2,(int)$log->priority))] }}</td><td><span class="nm-pill {{ $log->status==='accepted'?'nm-good':(in_array($log->status,['failed','uncertain','expired'],true)?'nm-warn':'') }}">{{ $statusLabels[$log->status]??$log->status }}</span></td><td>{{ $log->attempts }}</td><td>{{ $log->failure_code??'—' }}</td><td>{{ $log->provider_status??'—' }} @if(isset($log->provider_error_code)) · {{ $log->provider_error_code }} @endif @if(!empty($log->retired_at))<span class="nm-pill">{{ t('Retired','সংরক্ষণ শেষ') }}</span>@endif @if(!empty($log->provider_checked_at))<div class="nm-sub">{{ $log->provider_checked_at }}</div>@endif</td><td>{{ $log->created_at }}</td><td>{{ $log->updated_at }}</td></tr>@empty<tr><td colspan="9">{{ t('No delivery records','ডেলিভারি রেকর্ড নেই') }}</td></tr>@endforelse</tbody></table></div>{{ $logs->links() }}<p class="nm-sub">{{ t('Uncertain outcomes require provider review; no blind retry or message resend is offered.','অনিশ্চিত ফলাফল প্রোভাইডারের কাছে যাচাই করুন; অন্ধভাবে পুনরায় পাঠানো যাবে না।') }}</p></section>
+ </main></div>
+diff --git a/routes/Public/Business/Admin/Settings/Business/Notifications/routes.php b/routes/Public/Business/Admin/Settings/Business/Notifications/routes.php
+deleted file mode 100644
+index b4c2f76..0000000
+--- a/routes/Public/Business/Admin/Settings/Business/Notifications/routes.php
++++ /dev/null
+@@ -1,27 +0,0 @@
+-<?php
+-use App\Http\Controllers\Public\Business\Admin\Settings\Business\Notifications\NotificationController;
+-use Illuminate\Support\Facades\Route;
+-use App\Http\Controllers\Public\Business\Admin\Settings\Business\Notifications\NotificationManagementController;
+-Route::prefix('business/notifications')->name('business.notifications.')->group(function () {
+-    Route::get('/management',[NotificationManagementController::class,'index'])->name('management');
+-    Route::post('/management',[NotificationManagementController::class,'save'])->middleware('throttle:30,1')->name('management-save');
+-    Route::post('/automation',[NotificationManagementController::class,'automation'])->middleware('throttle:15,1')->name('automation-save');
+-    Route::post('/event-mute',[NotificationManagementController::class,'mute'])->middleware('throttle:30,1')->name('event-mute');
+-    Route::get('/', [NotificationController::class,'index'])->name('index');
+-    Route::get('/latest',[NotificationController::class,'latest'])->middleware('throttle:120,1')->name('latest');
+-    Route::post('/read-all',[NotificationController::class,'readAll'])->middleware('throttle:60,1')->name('read-all');
+-    Route::post('/{notification}/read',[NotificationController::class,'read'])->whereUuid('notification')->middleware('throttle:60,1')->name('read');
+-    Route::post('/preferences',[NotificationController::class,'preferences'])->middleware('throttle:20,1')->name('preferences');
+-    Route::post('/pusher-auth',[NotificationController::class,'pusherAuth'])->middleware('throttle:60,1')->name('pusher-auth');
+-    Route::post('/push/subscribe',[NotificationController::class,'subscribe'])->middleware('throttle:10,1')->name('push-subscribe');
+-    Route::post('/push/unsubscribe',[NotificationController::class,'unsubscribe'])->middleware('throttle:10,1')->name('push-unsubscribe');
+-    Route::post('/push/refresh',[NotificationController::class,'pushRefresh'])->middleware('throttle:30,1')->name('push-refresh');
+-    Route::post('/mobile/register',[NotificationController::class,'mobileRegister'])->middleware('throttle:10,1')->name('mobile-register');
+-    Route::post('/mobile/refresh',[NotificationController::class,'mobileRefresh'])->middleware('throttle:30,1')->name('mobile-refresh');
+-    Route::post('/mobile/revoke',[NotificationController::class,'mobileRevoke'])->middleware('throttle:10,1')->name('mobile-revoke');
+-    Route::post('/mobile/revoke-all',[NotificationController::class,'mobileRevokeAll'])->middleware('throttle:10,1')->name('mobile-revoke-all');
+-    Route::post('/phone/start',[NotificationController::class,'phoneStart'])->middleware('throttle:3,1')->name('phone-start');
+-    Route::post('/phone/check',[NotificationController::class,'phoneCheck'])->middleware('throttle:5,1')->name('phone-check');
+-    Route::post('/phone/consent',[NotificationController::class,'phoneConsent'])->middleware('throttle:10,1')->name('phone-consent');
+-    Route::post('/phone/forget',[NotificationController::class,'phoneForget'])->middleware('throttle:10,1')->name('phone-forget');
+-});
+diff --git a/routes/Public/Business/Admin/Settings/Notifications/MyNotifications/routes.php b/routes/Public/Business/Admin/Settings/Notifications/MyNotifications/routes.php
+index e69de29..737e508 100644
+--- a/routes/Public/Business/Admin/Settings/Notifications/MyNotifications/routes.php
++++ b/routes/Public/Business/Admin/Settings/Notifications/MyNotifications/routes.php
+@@ -0,0 +1,30 @@
++<?php
++
++use App\Http\Controllers\Public\Business\Admin\Settings\Notifications\MyNotifications\NotificationController;
++use Illuminate\Support\Facades\Route;
++
++$personalRoutes = static function (): void {
++    Route::get('/', [NotificationController::class, 'index'])->name('index');
++    Route::get('/latest', [NotificationController::class, 'latest'])->middleware('throttle:120,1')->name('latest');
++    Route::post('/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:60,1')->name('read-all');
++    Route::post('/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification')->middleware('throttle:60,1')->name('read');
++    Route::post('/preferences', [NotificationController::class, 'preferences'])->middleware('throttle:20,1')->name('preferences');
++    Route::post('/pusher-auth', [NotificationController::class, 'pusherAuth'])->middleware('throttle:60,1')->name('pusher-auth');
++    Route::post('/push/subscribe', [NotificationController::class, 'subscribe'])->middleware('throttle:10,1')->name('push-subscribe');
++    Route::post('/push/unsubscribe', [NotificationController::class, 'unsubscribe'])->middleware('throttle:10,1')->name('push-unsubscribe');
++    Route::post('/push/refresh', [NotificationController::class, 'pushRefresh'])->middleware('throttle:30,1')->name('push-refresh');
++    Route::post('/mobile/register', [NotificationController::class, 'mobileRegister'])->middleware('throttle:10,1')->name('mobile-register');
++    Route::post('/mobile/refresh', [NotificationController::class, 'mobileRefresh'])->middleware('throttle:30,1')->name('mobile-refresh');
++    Route::post('/mobile/revoke', [NotificationController::class, 'mobileRevoke'])->middleware('throttle:10,1')->name('mobile-revoke');
++    Route::post('/mobile/revoke-all', [NotificationController::class, 'mobileRevokeAll'])->middleware('throttle:10,1')->name('mobile-revoke-all');
++    Route::post('/phone/start', [NotificationController::class, 'phoneStart'])->middleware('throttle:3,1')->name('phone-start');
++    Route::post('/phone/check', [NotificationController::class, 'phoneCheck'])->middleware('throttle:5,1')->name('phone-check');
++    Route::post('/phone/consent', [NotificationController::class, 'phoneConsent'])->middleware('throttle:10,1')->name('phone-consent');
++    Route::post('/phone/forget', [NotificationController::class, 'phoneForget'])->middleware('throttle:10,1')->name('phone-forget');
++    Route::post('/event-mute', [NotificationController::class, 'mute'])->middleware('throttle:30,1')->name('event-mute');
++};
++
++Route::prefix('notifications/my-notifications')->name('notifications.my-notifications.')->group($personalRoutes);
++
++// Previously issued links and installed mobile clients use this prefix.
++Route::prefix('business/notifications')->name('business.notifications.')->group($personalRoutes);
+diff --git a/routes/Public/Business/Admin/Settings/Notifications/NotificationManagement/routes.php b/routes/Public/Business/Admin/Settings/Notifications/NotificationManagement/routes.php
+index e69de29..d22f220 100644
+--- a/routes/Public/Business/Admin/Settings/Notifications/NotificationManagement/routes.php
++++ b/routes/Public/Business/Admin/Settings/Notifications/NotificationManagement/routes.php
+@@ -0,0 +1,17 @@
++<?php
++
++use App\Http\Controllers\Public\Business\Admin\Settings\Notifications\NotificationManagement\NotificationManagementController;
++use Illuminate\Support\Facades\Route;
++
++$managementRoutes = static function (string $page, string $pageName, string $saveName): void {
++    Route::get($page, [NotificationManagementController::class, 'index'])->name($pageName);
++    Route::post($page, [NotificationManagementController::class, 'save'])->middleware('throttle:30,1')->name($saveName);
++    Route::post('automation', [NotificationManagementController::class, 'automation'])->middleware('throttle:15,1')->name('automation-save');
++};
++
++Route::prefix('notifications/notification-management')->name('notifications.notification-management.')
++    ->group(static fn () => $managementRoutes('/', 'index', 'save'));
++
++// Keep older owner forms and bookmarks on the same controller and throttles.
++Route::prefix('business/notifications')->name('business.notifications.')
++    ->group(static fn () => $managementRoutes('management', 'management', 'management-save'));
+diff --git a/routes/Public/Business/Admin/admin.php b/routes/Public/Business/Admin/admin.php
+index 7edbff7..d0ec42c 100644
+--- a/routes/Public/Business/Admin/admin.php
++++ b/routes/Public/Business/Admin/admin.php
+@@ -126,7 +126,8 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
+             require __DIR__.'/Settings/Business/GeneralSettings/routes.php';
+             require __DIR__.'/Settings/Business/BusinessDate/routes.php';
+             require __DIR__.'/Settings/Business/Profile/routes.php';
+-            require __DIR__.'/Settings/Business/Notifications/routes.php';
++            require __DIR__.'/Settings/Notifications/MyNotifications/routes.php';
++            require __DIR__.'/Settings/Notifications/NotificationManagement/routes.php';
+             require __DIR__.'/Settings/Business/Branding/routes.php';
+             require __DIR__.'/Settings/Ecommerce/GeneralSettings/routes.php';
+             require __DIR__.'/Settings/Locations/Warehouses/routes.php';
+diff --git a/tests/Feature/AdvancedNotificationIntegrationTest.php b/tests/Feature/AdvancedNotificationIntegrationTest.php
+index 05017b1..53c3dd0 100644
+--- a/tests/Feature/AdvancedNotificationIntegrationTest.php
++++ b/tests/Feature/AdvancedNotificationIntegrationTest.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace Tests\Feature;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{PhoneOptOut,NotificationPolicy};
++use App\Services\Public\Business\Admin\Settings\Notifications\{PhoneOptOut,NotificationPolicy};
+ use App\Services\Public\Business\Public\Ecommerce\Account\Notifications\CustomerOrderNotifications;
+ use App\Models\{Business,BusinessCategory,BusinessCustomer,User};
+ use App\Models\Public\Business\Admin\Sales\Orders\Order;
+diff --git a/tests/Feature/Authority/AuthorityNotificationTest.php b/tests/Feature/Authority/AuthorityNotificationTest.php
+index a678969..3c34943 100644
+--- a/tests/Feature/Authority/AuthorityNotificationTest.php
++++ b/tests/Feature/Authority/AuthorityNotificationTest.php
+@@ -7,7 +7,7 @@ use App\Services\Authority\Admin\Authorization\AccessControl\AuthorityAccess;
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\Announcements\AnnouncementService;
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\ChannelAccess\AuthorityChannelPolicy;
+ use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationPolicy};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationPolicy};
+ use App\Services\BusinessSubscriptionService;
+ use Database\Seeders\ModuleMenuSeeder;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+diff --git a/tests/Feature/BranchWarehouseFoundationTest.php b/tests/Feature/BranchWarehouseFoundationTest.php
+index 6548283..99cde93 100644
+--- a/tests/Feature/BranchWarehouseFoundationTest.php
++++ b/tests/Feature/BranchWarehouseFoundationTest.php
+@@ -7,6 +7,7 @@ use App\Services\Public\Business\Admin\Configurations\Approval\MasterDataApprova
+ use App\Services\Public\Business\Admin\Configurations\Branch\{BranchAccess,BranchMembershipService,BranchStockQuery,PrimaryWarehouseAvailability};
+ use App\Services\Public\Business\Admin\Approval\Core\{ApprovalActionRegistry as Actions,ApprovalPolicyResolver};
+ use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
++use App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation;
+ use App\Services\Public\Business\Admin\Inventory\Movements\StockTransfer\StockTransferService;
+ use App\Services\BusinessSubscriptionService;
+ use Database\Seeders\ModuleMenuSeeder;
+@@ -40,6 +41,27 @@ class BranchWarehouseFoundationTest extends TestCase
+         $request=$master->submit($b,$owner,'warehouse','create',['code'=>'OUTLET-WH','name'=>'Outlet Store','branch_id'=>$id,'is_active'=>true]);
+         $this->assertSame('Approved',$request->approval_status);return [$id,Warehouse::findOrFail($request->record_id)];
+     }
++    public function test_notification_navigation_in_a_secondary_branch_respects_the_owner_and_staff_grants(): void
++    {
++        [$business, $owner, $staff, $main] = $this->tenant();
++        [$branchId] = $this->secondary($business, $owner);
++        app(BranchMembershipService::class)->submit($business, $owner, $staff->id, [(int) $main->branch_id, $branchId], false);
++        $module = Module::where('slug', 'settings')->firstOrFail();
++        $menu = $module->menus()->where('slug', 'notifications')->firstOrFail();
++        BusinessUserAccess::create([
++            'business_user_id' => $staff->id, 'module_id' => $module->id, 'menu_id' => $menu->id,
++            'child_menu_id' => null, 'can_view' => true, 'is_active' => true, 'approval_status' => 'Approved',
++        ]);
++
++        $request = request();
++        $request->attributes->set('current_business', $business);
++        $request->attributes->set('current_branch', app(BranchAccess::class)->active($business)->findOrFail($branchId));
++        $sidebar = app(SidebarNavigation::class);
++        $this->assertTrue($sidebar->hasChild($request, $owner, 'settings', 'notifications', 'notification-management'));
++        $this->assertTrue($sidebar->hasChild($request, $staff, 'settings', 'notifications', 'my-notifications'));
++        $this->assertFalse($sidebar->hasChild($request, $staff, 'settings', 'notifications', 'notification-management'));
++    }
++
+     public function test_single_branch_is_provisioned_and_existing_inventory_stays_unchanged(): void
+     {
+         [$b,$owner,$staff,$main]=$this->tenant();$access=app(BranchAccess::class);$branch=$access->ensureDefault($b);
+diff --git a/tests/Feature/BusinessAdminHeaderTest.php b/tests/Feature/BusinessAdminHeaderTest.php
+index ae92312..d7fc130 100644
+--- a/tests/Feature/BusinessAdminHeaderTest.php
++++ b/tests/Feature/BusinessAdminHeaderTest.php
+@@ -44,15 +44,15 @@ class BusinessAdminHeaderTest extends TestCase
+         $this->notifyUser($other);
+         $mine = $admin->notifications()->firstOrFail();
+         $theirs = $other->notifications()->firstOrFail();
+-        $base = 'http://admin.shawondine.saas.test/settings/business/notifications';
++        $base = 'http://admin.shawondine.saas.test/settings/notifications/my-notifications';
+ 
+         $this->actingAs($admin, 'business_admin')->get($base.'/latest')
+             ->assertOk()->assertJsonPath('unread', 1)->assertJsonCount(1, 'items');
+-        $this->post($base.'/'.$theirs->id.'/read')->assertNotFound();
+-        $this->post($base.'/'.$mine->id.'/read')->assertOk();
++        $this->postJson($base.'/'.$theirs->id.'/read')->assertNotFound();
++        $this->postJson($base.'/'.$mine->id.'/read')->assertOk();
+         $this->assertNotNull($mine->fresh()->read_at);
+         $this->assertNull($theirs->fresh()->read_at);
+-        $this->get('http://admin.otherdine.saas.test/settings/business/notifications/latest')->assertForbidden();
++        $this->get('http://admin.otherdine.saas.test/settings/notifications/my-notifications/latest')->assertForbidden();
+     }
+ 
+     public function test_admin_can_change_only_their_own_password(): void
+diff --git a/tests/Feature/BusinessNotificationSystemTest.php b/tests/Feature/BusinessNotificationSystemTest.php
+index 5e82f05..f8e269f 100644
+--- a/tests/Feature/BusinessNotificationSystemTest.php
++++ b/tests/Feature/BusinessNotificationSystemTest.php
+@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
+ use Illuminate\Validation\ValidationException;
+ use Symfony\Component\HttpKernel\Exception\HttpException;
+ use Tests\TestCase;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,NotificationRoutes};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,NotificationRoutes};
+ use App\Services\Public\Business\Admin\Configurations\Branch\BranchRoutePolicy;
+ 
+ class BusinessNotificationSystemTest extends TestCase
+@@ -108,7 +108,7 @@ class BusinessNotificationSystemTest extends TestCase
+     public function test_mobile_device_requires_account_and_session_and_explicit_reenable(): void
+     {
+         [$b,$maker,$first,$second]=$this->submit();
+-        $devices=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\MobilePushDevices::class);
++        $devices=app(\App\Services\Public\Business\Admin\Settings\Notifications\MobilePushDevices::class);
+         $token=str_repeat('fcm_test_token_',8);$devices->register($b,$first,'session-a','android',$token);
+         $devices->register($b,$first,'session-a','android',$token);
+         $this->assertDatabaseCount('business_mobile_push_devices',1);
+@@ -126,7 +126,7 @@ class BusinessNotificationSystemTest extends TestCase
+     public function test_mobile_push_queue_and_provider_unregistered_response(): void
+     {
+         [$b,$maker,$first]=$this->submit();
+-        $devices=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\MobilePushDevices::class);
++        $devices=app(\App\Services\Public\Business\Admin\Settings\Notifications\MobilePushDevices::class);
+         $file=tempnam(sys_get_temp_dir(),'fcm-test-');
+         try{
+             $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);
+@@ -165,10 +165,57 @@ class BusinessNotificationSystemTest extends TestCase
+         \Illuminate\Support\Facades\Mail::fake();$this->assertSame('skipped',app(NotificationChannels::class)->send($delivery,$b,$first,$notice));
+         $this->assertSame(1,$service->visible($b,$first)->count());$this->noPosting();
+     }
++    public function test_settings_notification_pages_and_legacy_bookmarks(): void
++    {
++        [$business, $owner] = $this->fixture();
++        $host = 'http://admin.'.$business->domain.'.'.config('saas.domain');
++        $personal = $host.'/settings/notifications/my-notifications';
++        $management = $host.'/settings/notifications/notification-management';
++        $old = $host.'/settings/business/notifications';
++
++        $this->actingAs($owner, 'business_admin');
++        $this->get($personal)->assertOk()->assertViewIs('public.business.admin.settings.notifications.my-notifications.index');
++        $this->get($management)->assertOk()->assertViewIs('public.business.admin.settings.notifications.notification-management.index');
++        $this->get($old.'?status=unread')->assertRedirect($personal.'?status=unread');
++        $this->get($old.'/management?module=settings')->assertRedirect($management.'?module=settings');
++    }
++
++    public function test_personal_leaf_permission_does_not_grant_business_management(): void
++    {
++        [$business, , $reviewer] = $this->fixture();
++        $host = 'http://admin.'.$business->domain.'.'.config('saas.domain');
++        $personal = $host.'/settings/notifications/my-notifications';
++        $management = $host.'/settings/notifications/notification-management';
++        $old = $host.'/settings/business/notifications';
++
++        $this->actingAs($reviewer, 'business_admin');
++        $this->get($personal)->assertForbidden();
++        $this->getJson($personal.'/latest')->assertOk();
++        $this->getJson($old.'/latest')->assertOk();
++        $this->post($old.'/preferences', ['email' => 1])->assertForbidden();
++
++        $settings = Module::where('slug', 'settings')->firstOrFail();
++        $menu = $settings->menus()->where('slug', 'notifications')->firstOrFail();
++        $child = $menu->children()->where('slug', 'my-notifications')->firstOrFail();
++        BusinessUserAccess::create([
++            'business_user_id' => $reviewer->id, 'module_id' => $settings->id, 'menu_id' => $menu->id,
++            'child_menu_id' => $child->id, 'can_view' => true, 'is_active' => true, 'approval_status' => 'Approved',
++        ]);
++        $this->get($personal)->assertOk();
++        $this->post($personal.'/event-mute', ['event' => 'approval.assigned', 'muted' => 1])->assertRedirect();
++        $mute = ['business_id' => $business->id, 'business_user_id' => $reviewer->id, 'event_type' => 'approval.assigned'];
++        $this->assertDatabaseHas('business_notification_event_mutes', $mute);
++        $this->post($old.'/event-mute', ['event' => 'approval.assigned', 'muted' => 0])->assertRedirect();
++        $this->assertDatabaseMissing('business_notification_event_mutes', $mute);
++        $this->get($management)->assertForbidden();
++        $this->post($management.'/automation')->assertForbidden();
++        $this->post($old.'/management')->assertForbidden();
++    }
++
+     public function test_phase5_non_owner_cannot_open_management(): void
+     {
+-        [$b,$maker,$first]=$this->submit();$request=\Illuminate\Http\Request::create('/settings/business/notifications/management','GET');$request->attributes->set('current_business',$b->fresh());$request->setUserResolver(fn($guard=null)=>$first->fresh());
+-        $controller=app(\App\Http\Controllers\Public\Business\Admin\Settings\Business\Notifications\NotificationManagementController::class);
++        [$b,$maker,$first]=$this->submit();$request=\Illuminate\Http\Request::create('/settings/notifications/notification-management','GET');$request->attributes->set('current_business',$b->fresh());$request->setUserResolver(fn($guard=null)=>$first->fresh());
++        $controller=app(\App\Http\Controllers\Public\Business\Admin\Settings\Notifications\NotificationManagement\NotificationManagementController::class);
+         try{$controller->index($request);$this->fail('Non-owner reached notification management.');}catch(HttpException $e){$this->assertSame(403,$e->getStatusCode());}
+     }
+     public function test_endpoint_allowlist_and_explicit_personal_routes(): void
+@@ -176,7 +223,7 @@ class BusinessNotificationSystemTest extends TestCase
+         foreach(['http://fcm.googleapis.com/x','https://127.0.0.1/x','https://fcm.googleapis.com.evil.example/x','https://user@fcm.googleapis.com/x','https://fcm.googleapis.com:8443/x'] as $url)$this->assertFalse(NotificationChannels::allowedEndpoint($url));
+         $this->assertTrue(NotificationChannels::allowedEndpoint('https://fcm.googleapis.com/fcm/send/example'));
+         foreach(NotificationRoutes::personalWrites() as $name)$this->assertSame('personal',BranchRoutePolicy::classify($name));
+-        $this->assertSame('legacy-primary',BranchRoutePolicy::classify('business.admin.settings.business.notifications.unknown'));
++        $this->assertSame('legacy-primary',BranchRoutePolicy::classify('business.admin.settings.notifications.my-notifications.unknown'));
+         foreach(NotificationRoutes::managementWrites() as $name)$this->assertSame('management',BranchRoutePolicy::classify($name));
+     }
+     public function test_paid_phone_channels_require_verified_consent_and_do_not_resend_revoked_targets(): void
+@@ -185,7 +232,7 @@ class BusinessNotificationSystemTest extends TestCase
+         $this->workflow($b,'purchase-orders',[$first,$second]);
+         $sid='VE'.str_repeat('a',32);$serviceSid='VA'.str_repeat('b',32);$account='AC'.str_repeat('c',32);$phone='+8801700000000';
+         config(['business_notifications.phone'=>['verify_enabled'=>true,'sms_enabled'=>true,'whatsapp_enabled'=>true,'account_sid'=>$account,'api_key_sid'=>'SK'.str_repeat('d',32),'api_key_secret'=>'test-secret','verify_service_sid'=>$serviceSid,'sms_service_sid'=>'MG'.str_repeat('e',32),'whatsapp_service_sid'=>'MG'.str_repeat('f',32),'whatsapp_from'=>'whatsapp:+15555550100','whatsapp_content_sid'=>'HX'.str_repeat('1',32),'allowed_prefixes'=>'+8801','daily_verification_limit'=>10,'daily_message_limit'=>10]]);
+-        $contacts=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\PhoneNotificationContacts::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\TwilioNotificationProvider::class);
++        $contacts=app(\App\Services\Public\Business\Admin\Settings\Notifications\PhoneNotificationContacts::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Notifications\TwilioNotificationProvider::class);
+         \Illuminate\Support\Facades\Http::preventStrayRequests();
+         \Illuminate\Support\Facades\Http::fake([
+             'https://verify.twilio.com/v2/Services/'.$serviceSid.'/Verifications'=>\Illuminate\Support\Facades\Http::response(['sid'=>$sid,'to'=>$phone,'status'=>'pending','service_sid'=>$serviceSid]),
+@@ -217,7 +264,7 @@ class BusinessNotificationSystemTest extends TestCase
+     public function test_phone_budget_is_persistent_and_bounded(): void
+     {
+         config(['business_notifications.phone.daily_verification_limit'=>3]);
+-        $budget=\App\Services\Public\Business\Admin\Settings\Business\Notifications\PhoneNotificationBudget::class;
++        $budget=\App\Services\Public\Business\Admin\Settings\Notifications\PhoneNotificationBudget::class;
+         for($i=0;$i<3;$i++)$this->assertTrue($budget::reserve('verify',1,1,'+8801700000000'));
+         $this->assertFalse($budget::reserve('verify',1,1,'+8801700000000'));
+         $this->assertFalse($budget::reserve('verify',2,2,'+8801800000000'));
+@@ -227,19 +274,19 @@ class BusinessNotificationSystemTest extends TestCase
+         [$b,$maker,$first,$second]=$this->submit();$service=app(NotificationService::class);$service->importPending();
+         $this->travel(1)->days();
+         DB::table('business_notification_automation')->insert(['business_id'=>$b->id,'daily'=>true,'timezone'=>'Asia/Dhaka','run_time'=>'00:00','revision'=>(string)Str::uuid(),'updated_by'=>$maker->id,'created_at'=>now()->subDays(2),'updated_at'=>now()->subDays(2)]);
+-        $automation=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationAutomation::class);
++        $automation=app(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationAutomation::class);
+         $automation->run($service);$automation->run($service);
+         $summary=$service->visible($b,$first)->where('category','automation')->firstOrFail();
+         $this->assertSame('automation.daily-summary',$summary->data['event']);$this->assertSame(1,$service->visible($b,$first)->where('category','automation')->count());
+         $this->assertSame(0,$service->visible($b,$second)->where('category','automation')->count());$this->assertStringContainsString('1 notifications',$summary->data['message']);
+-        $this->assertFalse(in_array('sms',\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::allowedChannels('automation.daily-summary'),true));$this->noPosting();
++        $this->assertFalse(in_array('sms',\App\Services\Public\Business\Admin\Settings\Notifications\NotificationPolicy::allowedChannels('automation.daily-summary'),true));$this->noPosting();
+     }
+     public function test_phase6_pending_reminder_rechecks_assignee_and_age(): void
+     {
+         [$b,$maker,$first,$second]=$this->submit();$service=app(NotificationService::class);$service->importPending();
+         $this->travel(2)->days();
+         DB::table('business_notification_automation')->insert(['business_id'=>$b->id,'reminder'=>true,'timezone'=>'Asia/Dhaka','run_time'=>'00:00','min_age_hours'=>24,'revision'=>(string)Str::uuid(),'updated_by'=>$maker->id,'created_at'=>now()->subDays(3),'updated_at'=>now()->subDays(3)]);
+-        $automation=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationAutomation::class);$automation->run($service);$automation->run($service);
++        $automation=app(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationAutomation::class);$automation->run($service);$automation->run($service);
+         $notice=$service->visible($b,$first)->where('category','automation')->firstOrFail();$this->assertSame('automation.approval-reminder',$notice->data['event']);$this->assertTrue($automation->current($service,$b,$first,$notice));
+         $this->assertSame(0,$service->visible($b,$second)->where('category','automation')->count());$first->accesses()->update(['can_view'=>false]);
+         $this->assertFalse($automation->current($service,$b,$first->fresh(),$notice));$this->noPosting();
+@@ -252,7 +299,7 @@ class BusinessNotificationSystemTest extends TestCase
+         $job=['business_id'=>$b->id,'business_user_id'=>$first->id,'notification_id'=>$notice->id,'channel'=>'sms','target_id'=>999,'status'=>'accepted','available_at'=>now(),'accepted_at'=>now(),'provider_sid'=>$sid,'provider_status'=>'queued','provider_next_check_at'=>now()->subMinute(),'created_at'=>now(),'updated_at'=>now()];
+         $id=DB::table('business_notification_deliveries')->insertGetId($job);
+         \Illuminate\Support\Facades\Http::preventStrayRequests();\Illuminate\Support\Facades\Http::fake(['https://api.twilio.com/2010-04-01/Accounts/'.$account.'/Messages/'.$sid.'.json'=>\Illuminate\Support\Facades\Http::response(['sid'=>$sid,'account_sid'=>$account,'status'=>'undelivered','error_code'=>30003])]);
+-        $maintenance=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationMaintenance::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\TwilioNotificationProvider::class);
++        $maintenance=app(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationMaintenance::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Notifications\TwilioNotificationProvider::class);
+         $this->assertSame(['checked'=>1,'errors'=>0],$maintenance->poll($provider));$this->assertSame(['checked'=>0,'errors'=>0],$maintenance->poll($provider));
+         \Illuminate\Support\Facades\Http::assertSentCount(1);$this->assertDatabaseHas('business_notification_deliveries',['id'=>$id,'status'=>'accepted','provider_status'=>'undelivered','provider_error_code'=>30003,'provider_next_check_at'=>null]);
+         DB::table('business_notification_automation')->insert(['business_id'=>$b->id,'retention_days'=>30,'revision'=>(string)Str::uuid(),'updated_by'=>$maker->id,'created_at'=>now(),'updated_at'=>now()]);
+diff --git a/tests/Feature/BusinessOperationalNotificationTest.php b/tests/Feature/BusinessOperationalNotificationTest.php
+index 3c9ec6e..8922a8f 100644
+--- a/tests/Feature/BusinessOperationalNotificationTest.php
++++ b/tests/Feature/BusinessOperationalNotificationTest.php
+@@ -7,7 +7,7 @@ use App\Services\BusinessSubscriptionService;
+ use App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess;
+ use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
+ use App\Services\Public\Business\Admin\Purchase\PurchaseOrders\PurchaseOrderService;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,OperationalNotificationScanner};
++use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,OperationalNotificationScanner};
+ use Database\Seeders\ModuleMenuSeeder;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+@@ -96,7 +96,7 @@ class BusinessOperationalNotificationTest extends TestCase
+         $master=app(\App\Services\Public\Business\Admin\Configurations\Approval\MasterDataApprovalService::class);$request=$master->submit($b,$owner,'branch','create',['code'=>'OUTLET','name'=>'Outlet','name_bn'=>'আউটলেট','is_active'=>true]);
+         $this->assertSame('Approved',$request->approval_status);
+         $event=DB::table('business_notification_operations')->insertGetId(['business_id'=>$b->id,'event_type'=>'inventory.transfer.posted','source_id'=>9001,'occurrence'=>'once','branch_id'=>$main->branch_id,'other_branch_id'=>$request->record_id,'source_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+-        $registry=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\OperationalEventRegistry::class);
++        $registry=app(\App\Services\Public\Business\Admin\Settings\Notifications\OperationalEventRegistry::class);
+         $this->assertFalse($registry->visibleEvents($b,$staff)->where('id',$event)->exists());
+         // Owner is authorized for both locations; staff needs both actual memberships.
+         $this->assertTrue($registry->visibleEvents($b,$owner)->where('id',$event)->exists());
+diff --git a/tests/Feature/NotificationProductionTest.php b/tests/Feature/NotificationProductionTest.php
+index 22868e3..510a071 100644
+--- a/tests/Feature/NotificationProductionTest.php
++++ b/tests/Feature/NotificationProductionTest.php
+@@ -1,6 +1,6 @@
+ <?php
+ namespace Tests\Feature;
+-use App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationDeliveryQueue as Queue;
++use App\Services\Public\Business\Admin\Settings\Notifications\NotificationDeliveryQueue as Queue;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;

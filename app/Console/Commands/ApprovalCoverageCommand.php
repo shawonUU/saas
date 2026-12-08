@@ -2,6 +2,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalScopeResolver;
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -15,11 +16,12 @@ class ApprovalCoverageCommand extends Command
     public function handle(ApprovalScopeResolver $resolver): int
     {
         $mapped=0; $unmapped=[]; $excluded=[];$document=[];$legacy=[];$registry=\App\Services\Public\Business\Admin\Approval\Core\ApprovalActionRegistry::routes();
+        $notificationWrites = array_merge(NotificationRoutes::personalWrites(), NotificationRoutes::managementWrites());
         foreach (Route::getRoutes() as $route) {
             $name=(string)$route->getName();
             if (!str_starts_with($name,'business.admin.') || str_starts_with($name,'business.admin.approval.')) continue;
             foreach (array_intersect($route->methods(), ['POST','PUT','PATCH','DELETE']) as $method) {
-                if($name==='business.admin.branch-context.switch'||in_array($name,\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::personalWrites(),true)){$excluded[]=$method.' '.$name;continue;}
+                if($name==='business.admin.branch-context.switch'||in_array($name,$notificationWrites,true)){$excluded[]=$method.' '.$name;continue;}
                 $action=$resolver->action($name, $method);
                 if ($action===null) { $excluded[]=$method.' '.$name; continue; }
                 $request=Request::create('http://localhost/dashboard',$method);

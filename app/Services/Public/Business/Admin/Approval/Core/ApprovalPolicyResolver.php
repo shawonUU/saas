@@ -11,10 +11,10 @@ final class ApprovalPolicyResolver
     public function fields(string $action): array
     {
         $r=ApprovalActionRegistry::class;
-        $amount=[$r::PO,$r::GRN,$r::TRANSFER,$r::ADJUSTMENT,$r::WASTAGE,$r::PRODUCTION,$r::EXPENSE,$r::MANUAL_JOURNAL,$r::BANK_TRANSFER,$r::VENDOR_PAYMENT,$r::CUSTOMER_COLLECTION,$r::SALE,$r::RETAIL_SALE,$r::SALE_RETURN,$r::SALE_CANCEL,$r::SALE_REFUND,$r::RESTAURANT_BILL,$r::ONLINE_ORDER,$r::ONLINE_RETURN,$r::ONLINE_CANCEL,$r::GATEWAY_SETTLEMENT];
+        $amount=[$r::PO,$r::GRN,$r::TRANSFER,$r::STOCK_IN,$r::ADJUSTMENT,$r::WASTAGE,$r::PRODUCTION,$r::EXPENSE,$r::MANUAL_JOURNAL,$r::BANK_TRANSFER,$r::VENDOR_PAYMENT,$r::CUSTOMER_COLLECTION,$r::SALE,$r::RETAIL_SALE,$r::SALE_RETURN,$r::SALE_CANCEL,$r::SALE_REFUND,$r::RESTAURANT_BILL,$r::ONLINE_ORDER,$r::ONLINE_RETURN,$r::ONLINE_CANCEL,$r::GATEWAY_SETTLEMENT];
         $fields=in_array($action,$amount,true)?['min_total','max_total']:[];
         if($action===$r::TRANSFER)$fields=array_merge($fields,['from_warehouse_id','to_warehouse_id','from_branch_id','to_branch_id']);
-        if(in_array($action,[$r::ADJUSTMENT,$r::WASTAGE,$r::PRODUCTION,$r::PO,$r::GRN,$r::SALE,$r::RETAIL_SALE,$r::RESTAURANT_BILL,$r::SALE_RETURN,$r::SALE_CANCEL,$r::SALE_REFUND,$r::CUSTOMER_COLLECTION,$r::VENDOR_PAYMENT,$r::ONLINE_ORDER,$r::ONLINE_RETURN,$r::ONLINE_CANCEL,$r::FULFILLMENT,$r::LOGISTICS_DELIVERY,$r::GATEWAY_SETTLEMENT],true))$fields=array_merge($fields,['warehouse_id','branch_id']);
+        if(in_array($action,[$r::STOCK_IN,$r::ADJUSTMENT,$r::WASTAGE,$r::PRODUCTION,$r::PO,$r::GRN,$r::SALE,$r::RETAIL_SALE,$r::RESTAURANT_BILL,$r::SALE_RETURN,$r::SALE_CANCEL,$r::SALE_REFUND,$r::CUSTOMER_COLLECTION,$r::VENDOR_PAYMENT,$r::ONLINE_ORDER,$r::ONLINE_RETURN,$r::ONLINE_CANCEL,$r::FULFILLMENT,$r::LOGISTICS_DELIVERY,$r::GATEWAY_SETTLEMENT],true))$fields=array_merge($fields,['warehouse_id','branch_id']);
         if(in_array($action,[$r::EXPENSE,$r::MANUAL_JOURNAL,$r::BANK_TRANSFER,$r::POS_SETTINGS,$r::BRANCH_CATALOG,$r::EMPLOYEE,$r::ATTENDANCE],true)||isset(\App\Services\Public\Business\Admin\Configurations\Branch\RestaurantBranch::MASTER_ACTIONS[$action]))$fields[]='branch_id';
         if(str_starts_with($action,'configurations.')||$action==='ecommerce.online-marketing.campaigns.change'||$action===$r::EMPLOYEE)$fields[]='operation';
         return $fields;

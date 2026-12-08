@@ -433,7 +433,7 @@
 
 <?php echo $__env->make('portals.partials.ui-controls',['adminSearchSelect'=>true], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 <?php echo $__env->make('portals.partials.admin-interaction-script', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-<?php if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js'))): ?>
+<?php if(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js'))): ?>
 <script src="<?php echo e(asset('js/pusher.min.js')); ?>"></script>
 <?php endif; ?>
 <?php echo $__env->make('public.business.admin.settings.business.profile.partials.header-script', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>

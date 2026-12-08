@@ -1,7 +1,7 @@
 <?php
 namespace App\Console\Commands;
 use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationHealth};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationHealth};
 use Illuminate\Console\Command;
 final class PlatformNotifications extends Command
 {

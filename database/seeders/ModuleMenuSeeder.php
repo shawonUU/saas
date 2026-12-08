@@ -52,8 +52,9 @@ class ModuleMenuSeeder extends Seeder
                 ['settings','Settings','সেটিংস','settings',[[ 'general-settings','General Settings','সাধারণ সেটিংস',null], [ 'pos-settings','POS Settings','পস সেটিংস',null]]]
             ]],
             ['inventory','Inventory','ইনভেন্টরি','package',[
+                ['stock-in','Stock In','স্টক ইন','warehouse',[]],
                 ['stock','Stock','স্টক','warehouse',[[ 'stock-report','Stock Report','স্টক রিপোর্ট',null],['stock-ledger','Stock Ledger','স্টক লেজার',null],['low-stock','Low Stock','কম স্টক',null]]],
-                ['movements','Stock Movements','স্টক মুভমেন্ট','arrow-left-right',[[ 'stock-transfer','Stock Transfer','স্টক ট্রান্সফার',null],['stock-adjustment','Stock Adjustment','স্টক সমন্বয়',null],['stock-count','Stock Count','স্টক গণনা',null],['ingredient-consumption','Ingredient Consumption','উপকরণ ব্যবহার',null],['wastage','Wastage','অপচয়',null]]],
+                ['movements','Stock Movements','স্টক মুভমেন্ট','arrow-left-right',[[ 'stock-transfer','Stock Transfer','স্টক ট্রান্সফার',null],['stock-adjustment','Stock Adjustment','স্টক সমন্বয়',null],['stock-count','Stock Count','স্টক গণনা',null],['ingredient-consumption','Ingredient Consumption','উপকরণ ব্যবহার',null],['wastage','Wastage','অপচয়',null]]],
             ]],
             ['purchase','Purchase','ক্রয়','shopping-bag',[
                 ['requisitions','Requisitions','রিকুইজিশন','clipboard-list',[]],
@@ -72,9 +73,7 @@ class ModuleMenuSeeder extends Seeder
             ]],
             ['ecommerce','E-Commerce','ই-কমার্স','shopping-basket',[
                 ['storefront','Storefront','অনলাইন স্টোর','store',[[ 'pages','Pages','পেজ',null],['theme','Theme','থিম',null],['navigation','Navigation','নেভিগেশন',null]]],
-                ['catalog','Online Catalog','অনলাইন ক্যাটালগ','grid-2x2',[[ 'collections','Collections','কালেকশন',null],['featured-products','Featured Products','ফিচার্ড প্রোডাক্ট',null]]],
                 ['online-orders','Online Orders','অনলাইন অর্ডার','package-search',[[ 'online-order-list','Order List','অর্ডার তালিকা',null],['fulfillment','Fulfillment','অর্ডার পূরণ',null],['return-requests','Return Requests','রিটার্ন অনুরোধ',null]]],
-                ['checkout','Checkout','চেকআউট','credit-card',[[ 'shipping-methods','Shipping Methods','ডেলিভারি পদ্ধতি',null],['payment-methods','Payment Methods','পেমেন্ট পদ্ধতি',null]]],
                 ['online-marketing','Marketing','মার্কেটিং','megaphone',[[ 'campaigns','Campaigns','ক্যাম্পেইন',null],['abandoned-carts','Abandoned Carts','অসম্পূর্ণ কার্ট',null]]]
             ]],
             ['logistics','Delivery & Logistics','ডেলিভারি ও লজিস্টিকস','truck',[
@@ -146,8 +145,7 @@ class ModuleMenuSeeder extends Seeder
                 ['locations','Branches & Warehouses','শাখা ও গুদাম','building-2',[[ 'branches','Branches','শাখা',null],['warehouses','Warehouses','গুদাম',null]]],
                 ['taxes','Tax Settings','ট্যাক্স সেটিংস','percent',[[ 'tax-rates','Tax Rates','ট্যাক্স রেট',null],['tax-groups','Tax Groups','ট্যাক্স গ্রুপ',null]]],
                 ['integrations','Integrations','ইন্টিগ্রেশন','plug',[[ 'api-keys','API Keys','এপিআই কি',null],['webhooks','Webhooks','ওয়েবহুক',null]]],
-                ['notifications','Notifications','নোটিফিকেশন','bell',[[ 'notification-templates','Templates','টেমপ্লেট',null],['notification-channels','Channels','চ্যানেল',null]]],
-                ['security','Security','নিরাপত্তা','lock-keyhole',[[ 'roles','Roles','রোল',null],['login-history','Login History','লগইন ইতিহাস',null]]],
+                ['notifications','Notifications','নোটিফিকেশন','bell',[[ 'my-notifications','My Notifications','নোটিফিকেশনস',null],['notification-management','Notification Management','নোটিফিকেশন ম্যানেজমেন্ট',null]]],
                 ['audit','Audit Logs','অডিট লগ','scroll-text',[[ 'activity-logs','Activity Logs','অ্যাক্টিভিটি লগ',null]]]
             ]]
         ];
@@ -162,28 +160,26 @@ class ModuleMenuSeeder extends Seeder
             ],
             'approval'=>['approval-workflows'=>'*', 'pending-approvals'=>'*'],
             'authorization'=>['users'=>'*','roles'=>'*','permissions'=>'*','access-control'=>'*'],
-            'settings'=>['navigation-management'=>'*','business'=>'*', 'ecommerce'=>'*', 'team'=>'*','locations'=>'*','taxes'=>'*','integrations'=>'*','notifications'=>'*','security'=>'*','audit'=>'*'],
+            'settings'=>['navigation-management'=>'*','business'=>'*', 'ecommerce'=>'*', 'team'=>'*','locations'=>'*','taxes'=>'*','integrations'=>'*','notifications'=>'*','audit'=>'*'],
         ];
         $profiles=[
             'retail'=>[
                 'sales'=>['orders'=>[],'retail-pos'=>'*','quotations'=>[],'invoices'=>[],'returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
-                'inventory'=>['stock'=>'*','movements'=>['stock-transfer','stock-adjustment','stock-count']],
+                'inventory'=>['stock-in'=>[],'stock'=>'*','movements'=>['stock-transfer','stock-adjustment','stock-count']],
                 'purchase'=>['purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
                 'finance'=>['chart-of-accounts'=>'*','ledger'=>'*','receivables'=>'*','payables'=>'*','banking'=>'*','expenses'=>'*','financial-reports'=>'*'],
-                'ecommerce'=>['storefront'=>'*','catalog'=>'*','online-orders'=>'*','checkout'=>'*','online-marketing'=>'*'],
-                'hr'=>['employees'=>'*','attendance'=>'*','payroll'=>'*']
+                'ecommerce'=>['storefront'=>'*','online-orders'=>'*','online-marketing'=>'*'],
             ],
             'restaurant'=>[
                 'configurations'=>['ingredients'=>[],'recipes'=>[],'modifiers'=>[],'dining-areas'=>[],'tables'=>[],'kitchen-stations'=>[]],
                 'sales'=>['orders'=>[],'restaurant-pos'=>'*','invoices'=>[],'returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'restaurant'=>['dining'=>'*','kitchen-display'=>'*','production'=>[],'reports'=>'*'],
-                'inventory'=>['stock'=>'*','movements'=>'*'],
+                'inventory'=>['stock-in'=>[],'stock'=>'*','movements'=>'*'],
                 'purchase'=>['requisitions'=>[],'purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
                 'finance'=>['chart-of-accounts'=>'*','ledger'=>'*','receivables'=>'*','payables'=>'*','banking'=>'*','expenses'=>'*','financial-reports'=>'*'],
-                'ecommerce'=>['storefront'=>'*','catalog'=>'*','online-orders'=>'*','checkout'=>'*','online-marketing'=>'*'],
+                'ecommerce'=>['storefront'=>'*','online-orders'=>'*','online-marketing'=>'*'],
                 'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
-                'hr'=>['employees'=>'*','attendance'=>'*','leave'=>'*','payroll'=>'*']
             ],
         ];
 

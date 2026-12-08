@@ -1,12 +1,15 @@
 <?php
 namespace App\Services\Public\Business\Admin\Configurations\Branch;
 
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
+
 /** Explicit route allowlist shared by runtime and branch:verify. Unknown routes stay primary-only. */
 final class BranchRoutePolicy
 {
     public static function classify(string $name): string
     {
         $scoped=in_array($name,[
+            'business.admin.inventory.stock-in.index','business.admin.inventory.stock-in.store',
             'business.admin.inventory.stock.stock-report.index','business.admin.inventory.stock.stock-ledger.index','business.admin.inventory.stock.low-stock.index',
             'business.admin.inventory.movements.stock-transfer.index','business.admin.inventory.movements.stock-transfer.store','business.admin.inventory.movements.stock-adjustment.index','business.admin.inventory.movements.stock-adjustment.store','business.admin.inventory.movements.wastage.index','business.admin.inventory.movements.wastage.store'],true);
         $scoped=$scoped||in_array($name,[
@@ -39,15 +42,19 @@ final class BranchRoutePolicy
         $safe=in_array($name,[
             'business.admin.dashboard','business.admin.branch-context.switch',
             'business.admin.approval.pending-approvals.index','business.admin.approval.pending-approvals.decision','business.admin.approval.pending-approvals.notifications.read','business.admin.approval.pending-approvals.reassign',
-            'business.admin.settings.business.notifications.latest','business.admin.settings.business.notifications.read','business.admin.settings.business.notifications.read-all','business.admin.settings.business.notifications.index','business.admin.settings.business.notifications.preferences','business.admin.settings.business.notifications.pusher-auth','business.admin.settings.business.notifications.push-subscribe','business.admin.settings.business.notifications.push-unsubscribe','business.admin.settings.business.notifications.push-refresh','business.admin.settings.business.notifications.mobile-register','business.admin.settings.business.notifications.mobile-refresh','business.admin.settings.business.notifications.mobile-revoke','business.admin.settings.business.notifications.mobile-revoke-all','business.admin.settings.business.notifications.phone-start','business.admin.settings.business.notifications.phone-check','business.admin.settings.business.notifications.phone-consent','business.admin.settings.business.notifications.phone-forget','business.admin.settings.business.notifications.event-mute','business.admin.settings.business.profile.password'],true);
+            'business.admin.settings.business.profile.password',
+            'business.admin.settings.notifications.my-notifications.index','business.admin.settings.notifications.my-notifications.latest',
+            'business.admin.settings.business.notifications.index','business.admin.settings.business.notifications.latest'],true)
+            || in_array($name, NotificationRoutes::personalWrites(), true);
         $management=in_array($name,[
-            'business.admin.settings.business.notifications.management','business.admin.settings.business.notifications.management-save','business.admin.settings.business.notifications.automation-save',
+            'business.admin.settings.notifications.notification-management.index','business.admin.settings.business.notifications.management',
             'business.admin.authorization.users.branch-access.update',
             'business.admin.configurations.branch.index','business.admin.configurations.branch.store','business.admin.configurations.branch.update',
             'business.admin.configurations.warehouse.index','business.admin.configurations.warehouse.store','business.admin.configurations.warehouse.update',
             'business.admin.settings.locations.warehouses.index','business.admin.settings.locations.warehouses.store','business.admin.settings.locations.warehouses.update',
             'business.admin.approval.approval-workflows.index','business.admin.approval.approval-workflows.store','business.admin.approval.approval-workflows.update',
-            'business.admin.settings.audit.activity-logs.index','business.admin.settings.audit.activity-logs.record'],true);
+            'business.admin.settings.audit.activity-logs.index','business.admin.settings.audit.activity-logs.record'],true)
+            || in_array($name, NotificationRoutes::managementWrites(), true);
         return $management?'management':($scoped?'scoped':($safe?'personal':'legacy-primary'));
     }
 }

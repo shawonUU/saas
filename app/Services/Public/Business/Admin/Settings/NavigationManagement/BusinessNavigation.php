@@ -15,6 +15,7 @@ use App\Models\Module;
 use App\Models\SubscriptionPlanChildMenu;
 use App\Models\SubscriptionPlanMenu;
 use App\Models\SubscriptionPlanModule;
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationService;
 use Illuminate\Support\Collection;
 
 /**
@@ -93,14 +94,18 @@ class BusinessNavigation
             ->where('is_active', true)->where('approval_status', 'Approved')
             ->whereIn('id', array_keys($allowed['module']))
             ->orderBy('sort_order')->orderBy('id')->get()
-            ->filter(function ($module) use ($allowed, $overrides, $user, $owner, $access) {
+            ->filter(function ($module) use ($allowed, $overrides, $user, $owner, $access, $business) {
                 if (($overrides['module'][(int) $module->id] ?? true) === false) {
                     return false;
                 }
 
-                $menus = $module->menus->filter(function ($menu) use ($module, $allowed, $overrides, $user, $owner, $access) {
+                $menus = $module->menus->filter(function ($menu) use ($module, $allowed, $overrides, $user, $owner, $access, $business) {
                     if (! isset($allowed['menu'][(int) $menu->id])
                         || ($overrides['menu'][(int) $menu->id] ?? true) === false) {
+                        return false;
+                    }
+                    $notificationMenu = $module->slug === 'settings' && $menu->slug === 'notifications';
+                    if ($notificationMenu && $user && !NotificationService::eligibleUser($business, $user)) {
                         return false;
                     }
 
@@ -117,13 +122,16 @@ class BusinessNavigation
                             && $permission->child_menu_id === null);
                     }
 
-                    $children = $menu->children->filter(function ($child) use ($module, $menu, $allowed, $overrides, $user, $owner, $access) {
+                    $children = $menu->children->filter(function ($child) use ($module, $menu, $allowed, $overrides, $user, $owner, $access, $notificationMenu) {
                         if (! isset($allowed['child'][(int) $child->id])
                             || ($overrides['child'][(int) $child->id] ?? true) === false) {
                             return false;
                         }
                         if (! $user || $owner) {
                             return true;
+                        }
+                        if ($notificationMenu && $child->slug === 'notification-management') {
+                            return false;
                         }
 
                         return $access->contains(fn ($permission) => (int) $permission->module_id === (int) $module->id

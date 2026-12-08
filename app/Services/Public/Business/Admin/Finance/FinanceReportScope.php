@@ -2,6 +2,7 @@
 namespace App\Services\Public\Business\Admin\Finance;
 
 use App\Models\{Business,BusinessUser};
+use App\Services\Public\Business\Admin\Finance\ChartOfAccounts\LedgerProfile;
 use App\Services\Public\Business\Admin\Configurations\Branch\{BranchAccess,DocumentLocation};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +64,6 @@ final class FinanceReportScope
     public function balances(Business $business,array $scope,array $dates=[])
     {
         $totals=$this->lines(DB::table('journal_lines'),$business,$scope,$dates)->groupBy('journal_lines.account_id')->select('journal_lines.account_id')->selectRaw('SUM(journal_lines.debit) AS debit, SUM(journal_lines.credit) AS credit');
-        return \App\Models\Accounts\Account::where('accounts.business_id',$business->id)->leftJoinSub($totals,'scoped_totals',fn($j)=>$j->on('scoped_totals.account_id','=','accounts.id'))->select('accounts.id','accounts.code','accounts.name','accounts.type')->selectRaw('COALESCE(scoped_totals.debit,0) AS debit, COALESCE(scoped_totals.credit,0) AS credit')->orderBy('accounts.code')->get();
+        return LedgerProfile::withActivity($business, 'scoped_totals.account_id')->leftJoinSub($totals,'scoped_totals',fn($j)=>$j->on('scoped_totals.account_id','=','accounts.id'))->select('accounts.id','accounts.code','accounts.name','accounts.type')->selectRaw('COALESCE(scoped_totals.debit,0) AS debit, COALESCE(scoped_totals.credit,0) AS credit')->orderBy('accounts.code')->get();
     }
 }

@@ -1,6 +1,6 @@
 <?php
 namespace App\Console\Commands;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationDeliveryQueue};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationDeliveryQueue};
 use Illuminate\Console\Command;
 final class RecoverBusinessNotifications extends Command
 {

@@ -44,15 +44,15 @@ class BusinessAdminHeaderTest extends TestCase
         $this->notifyUser($other);
         $mine = $admin->notifications()->firstOrFail();
         $theirs = $other->notifications()->firstOrFail();
-        $base = 'http://admin.shawondine.saas.test/settings/business/notifications';
+        $base = 'http://admin.shawondine.saas.test/settings/notifications/my-notifications';
 
         $this->actingAs($admin, 'business_admin')->get($base.'/latest')
             ->assertOk()->assertJsonPath('unread', 1)->assertJsonCount(1, 'items');
-        $this->post($base.'/'.$theirs->id.'/read')->assertNotFound();
-        $this->post($base.'/'.$mine->id.'/read')->assertOk();
+        $this->postJson($base.'/'.$theirs->id.'/read')->assertNotFound();
+        $this->postJson($base.'/'.$mine->id.'/read')->assertOk();
         $this->assertNotNull($mine->fresh()->read_at);
         $this->assertNull($theirs->fresh()->read_at);
-        $this->get('http://admin.otherdine.saas.test/settings/business/notifications/latest')->assertForbidden();
+        $this->get('http://admin.otherdine.saas.test/settings/notifications/my-notifications/latest')->assertForbidden();
     }
 
     public function test_admin_can_change_only_their_own_password(): void

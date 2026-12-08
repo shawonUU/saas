@@ -50,6 +50,7 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         });
 
         Route::prefix('inventory')->name('business.admin.inventory.')->group(function () {
+            require __DIR__.'/Inventory/StockIn/routes.php';
             require __DIR__.'/Inventory/Stock/StockReport/routes.php';
             require __DIR__.'/Inventory/Stock/StockLedger/routes.php';
             require __DIR__.'/Inventory/Stock/LowStock/routes.php';
@@ -126,7 +127,8 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
             require __DIR__.'/Settings/Business/GeneralSettings/routes.php';
             require __DIR__.'/Settings/Business/BusinessDate/routes.php';
             require __DIR__.'/Settings/Business/Profile/routes.php';
-            require __DIR__.'/Settings/Business/Notifications/routes.php';
+            require __DIR__.'/Settings/Notifications/MyNotifications/routes.php';
+            require __DIR__.'/Settings/Notifications/NotificationManagement/routes.php';
             require __DIR__.'/Settings/Business/Branding/routes.php';
             require __DIR__.'/Settings/Ecommerce/GeneralSettings/routes.php';
             require __DIR__.'/Settings/Locations/Warehouses/routes.php';

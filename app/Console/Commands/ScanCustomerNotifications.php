@@ -2,7 +2,7 @@
 namespace App\Console\Commands;
 use App\Services\Public\Business\Public\Ecommerce\Account\Notifications\CustomerOrderNotifications;
 use Illuminate\Console\Command;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationHealth;
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationHealth;
 final class ScanCustomerNotifications extends Command
 {
     protected $signature='notifications:customers';protected $description='Collect committed customer order milestones';

@@ -13,6 +13,7 @@ class ApprovalActionRegistry
 {
     public const PO = 'purchase.order.submit';
     public const GRN = 'purchase.receiving.post';
+    public const STOCK_IN = 'inventory.stock-in.post';
     public const TRANSFER = 'inventory.stock-transfer.post';
     public const ADJUSTMENT = 'inventory.stock-adjustment.post';
     public const PRODUCTION = 'restaurant.production.post';
@@ -68,6 +69,7 @@ class ApprovalActionRegistry
     ];
     // Keep the Phase 1 constant stable for the historical migration.
     public const INVENTORY_ROUTES = [
+        'business.admin.inventory.stock-in.store',
         'business.admin.inventory.movements.stock-transfer.store',
         'business.admin.inventory.movements.stock-adjustment.store',
         'business.admin.inventory.movements.wastage.store',
@@ -102,6 +104,7 @@ class ApprovalActionRegistry
             self::BRANCH_ACCESS => ['table'=>'branch_access_requests','module'=>'authorization','menu'=>'users','service'=>\App\Services\Public\Business\Admin\Configurations\Branch\BranchMembershipService::class],
             self::PO => ['table'=>'purchase_orders','module'=>'purchase','menu'=>'purchase-orders','service'=>PurchaseOrderService::class],
             self::GRN => ['table'=>'purchases','module'=>'purchase','menu'=>'receiving','service'=>Purchases::class],
+            self::STOCK_IN => ['table'=>'stock_in_receipts','module'=>'inventory','menu'=>'stock-in','service'=>\App\Services\Public\Business\Admin\Inventory\StockIn\StockInService::class],
             self::TRANSFER => ['table'=>'stock_transfers','module'=>'inventory','menu'=>'movements','child'=>'stock-transfer','service'=>\App\Services\Public\Business\Admin\Inventory\Movements\StockTransfer\StockTransferService::class],
             self::ADJUSTMENT => ['table'=>'stock_adjustments','module'=>'inventory','menu'=>'movements','child'=>'stock-adjustment','service'=>\App\Services\Public\Business\Admin\Inventory\Movements\StockAdjustment\StockAdjustmentService::class],
             self::PRODUCTION => ['table'=>'restaurant_productions','module'=>'restaurant','menu'=>'production','service'=>\App\Services\Public\Business\Admin\Restaurant\Production\ProductionService::class],
@@ -141,7 +144,7 @@ class ApprovalActionRegistry
     }
     public function actions(): array
     {
-        return array_merge([self::EMPLOYEE,self::ATTENDANCE,self::BRANCH_CATALOG,self::POS_SETTINGS,self::BRANCH_ACCESS,self::PO,self::GRN,self::TRANSFER,self::ADJUSTMENT,self::WASTAGE,self::PRODUCTION,self::EXPENSE,self::MANUAL_JOURNAL,self::BANK_TRANSFER,self::VENDOR_PAYMENT,self::CUSTOMER_COLLECTION,self::SALE,self::RETAIL_SALE,self::SALE_RETURN,self::SALE_CANCEL,self::SALE_REFUND,self::RESTAURANT_BILL,self::ONLINE_ORDER,self::ONLINE_RETURN,self::ONLINE_CANCEL,self::FULFILLMENT,self::LOGISTICS_DELIVERY,self::GATEWAY_SETTLEMENT],array_map(fn($slug)=>MasterDataRegistry::action($slug),array_keys(MasterDataRegistry::MODELS)),array_values(CatalogApprovalService::ACTIONS));
+        return array_merge([self::EMPLOYEE,self::ATTENDANCE,self::BRANCH_CATALOG,self::POS_SETTINGS,self::BRANCH_ACCESS,self::PO,self::GRN,self::STOCK_IN,self::TRANSFER,self::ADJUSTMENT,self::WASTAGE,self::PRODUCTION,self::EXPENSE,self::MANUAL_JOURNAL,self::BANK_TRANSFER,self::VENDOR_PAYMENT,self::CUSTOMER_COLLECTION,self::SALE,self::RETAIL_SALE,self::SALE_RETURN,self::SALE_CANCEL,self::SALE_REFUND,self::RESTAURANT_BILL,self::ONLINE_ORDER,self::ONLINE_RETURN,self::ONLINE_CANCEL,self::FULFILLMENT,self::LOGISTICS_DELIVERY,self::GATEWAY_SETTLEMENT],array_map(fn($slug)=>MasterDataRegistry::action($slug),array_keys(MasterDataRegistry::MODELS)),array_values(CatalogApprovalService::ACTIONS));
     }
     /** Read-only discovery: with no document facts, treat a conditional rule as potentially applicable. */
     public function configuredWorkflow(\App\Models\Business $business,string $action,?array $snapshot=null): ?object

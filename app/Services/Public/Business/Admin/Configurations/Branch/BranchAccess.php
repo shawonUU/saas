@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 /** Branch scope is derived from persistent tenant membership; a session is only a selection. */
 final class BranchAccess
 {
-    public const INVENTORY=[Actions::TRANSFER=>'stock_transfers',Actions::ADJUSTMENT=>'stock_adjustments',Actions::WASTAGE=>'restaurant_wastages',Actions::PRODUCTION=>'restaurant_productions',Actions::PO=>'purchase_orders',Actions::GRN=>'purchases'];
+    public const INVENTORY=[Actions::STOCK_IN=>'stock_in_receipts',Actions::TRANSFER=>'stock_transfers',Actions::ADJUSTMENT=>'stock_adjustments',Actions::WASTAGE=>'restaurant_wastages',Actions::PRODUCTION=>'restaurant_productions',Actions::PO=>'purchase_orders',Actions::GRN=>'purchases'];
     public const BRANCH_DOCUMENTS=[Actions::ATTENDANCE=>'hr_attendances',Actions::BRANCH_CATALOG=>'branch_variant_requests',Actions::POS_SETTINGS=>'branch_pos_setting_requests',Actions::EXPENSE=>'expenses',Actions::SALE=>'orders',Actions::RETAIL_SALE=>'orders',Actions::RESTAURANT_BILL=>'orders',Actions::SALE_RETURN=>'returns',Actions::SALE_CANCEL=>'sales_action_requests',Actions::SALE_REFUND=>'sales_action_requests',Actions::CUSTOMER_COLLECTION=>'finance_payment_requests',Actions::VENDOR_PAYMENT=>'finance_payment_requests',Actions::ONLINE_ORDER=>'orders',Actions::ONLINE_RETURN=>'returns',Actions::ONLINE_CANCEL=>'sales_action_requests',Actions::FULFILLMENT=>'delivery_change_requests',Actions::LOGISTICS_DELIVERY=>'delivery_change_requests',Actions::GATEWAY_SETTLEMENT=>'gateway_settlement_requests'];
     public const SALES_LOCATED=[Actions::SALE,Actions::RETAIL_SALE,Actions::RESTAURANT_BILL,Actions::SALE_RETURN,Actions::SALE_CANCEL,Actions::SALE_REFUND,Actions::CUSTOMER_COLLECTION,Actions::VENDOR_PAYMENT,Actions::ONLINE_ORDER,Actions::ONLINE_RETURN,Actions::ONLINE_CANCEL,Actions::FULFILLMENT,Actions::LOGISTICS_DELIVERY,Actions::GATEWAY_SETTLEMENT];
     public function scopedAction(?string $action): bool {return isset(self::INVENTORY[$action??''])||isset(self::BRANCH_DOCUMENTS[$action??''])||isset(RestaurantBranch::MASTER_ACTIONS[$action??'']);}
@@ -116,7 +116,7 @@ final class BranchAccess
             $warehouse=Warehouse::where('business_id',$business->id)->findOrFail($ids[0]);
             app(DocumentLocation::class)->verify($business,(int)$warehouse->branch_id,$ids[0]);
         }
-        if(in_array($action,[Actions::PO,Actions::GRN],true))app(DocumentLocation::class)->verify($business,(int)$record->branch_id,(int)$record->warehouse_id);
+        if(in_array($action,[Actions::STOCK_IN,Actions::PO,Actions::GRN],true))app(DocumentLocation::class)->verify($business,(int)$record->branch_id,(int)$record->warehouse_id);
         $allowed=$this->warehouseIds($business,$actor,false);
         abort_unless(!array_diff($ids,$allowed),403,'You do not have access to every warehouse in this document.');
         if($submission&&$this->current($business))abort_unless(in_array($ids[0],$this->warehouseIds($business,$actor,true),true),403,'The source warehouse is outside the selected branch.');
@@ -149,12 +149,16 @@ final class BranchAccess
         if(!$this->ready()||!$this->multiple($business))return $modules;
         $global=$this->global($business,$actor);$current=$this->current($business);
         if($global&&$current?->is_default)return $modules;
-        $map=['inventory'=>['stock'=>['stock-report','stock-ledger','low-stock'],'movements'=>['stock-transfer','stock-adjustment','wastage','ingredient-consumption']],'approval'=>['pending-approvals'=>[]],'purchase'=>['purchase-orders'=>[],'receiving'=>[]],'finance'=>['expenses'=>['expense-list','new-expense'],'receivables'=>['customer-dues','collections'],'payables'=>['vendor-payments']],'restaurant'=>['production'=>[],'dining'=>['table-map','reservations'],'kitchen-display'=>['kitchen-tickets']],'configurations'=>['products'=>[],'dining-areas'=>[],'tables'=>[]],'sales'=>['orders'=>[],'retail-pos'=>[],'restaurant-pos'=>[],'returns'=>[],'reports'=>['sales-summary']]];
+        $map=['inventory'=>['stock-in'=>[],'stock'=>['stock-report','stock-ledger','low-stock'],'movements'=>['stock-transfer','stock-adjustment','wastage','ingredient-consumption']],'approval'=>['pending-approvals'=>[]],'purchase'=>['purchase-orders'=>[],'receiving'=>[]],'finance'=>['expenses'=>['expense-list','new-expense'],'receivables'=>['customer-dues','collections'],'payables'=>['vendor-payments']],'restaurant'=>['production'=>[],'dining'=>['table-map','reservations'],'kitchen-display'=>['kitchen-tickets']],'configurations'=>['products'=>[],'dining-areas'=>[],'tables'=>[]],'sales'=>['orders'=>[],'retail-pos'=>[],'restaurant-pos'=>[],'returns'=>[],'reports'=>['sales-summary']]];
         $map['ecommerce']=['online-orders'=>['online-order-list','fulfillment','return-requests']];$map['logistics']=['delivery'=>['delivery-list']];$map['finance']['banking']=['bank-reconciliation'];
         $map['sales']['settings']=['pos-settings'];$map['restaurant']['reports']=['food-cost-report'];$map['finance']['payables'][]='vendor-bills';$map['finance']['ledger']=['journal-entries','general-ledger'];$map['finance']['financial-reports']=['trial-balance','profit-loss','cash-flow'];
         if($global){$map['finance']['banking'][]='bank-transfers';$map['finance']['financial-reports'][]='balance-sheet';}
         if($global){$map['configurations']+=['branch'=>[],'warehouse'=>[]];$map['approval']['approval-workflows']=[];$map['settings']=['locations'=>['warehouses']];}
         $map['settings']['business']=['business-date'];
+        $map['settings']['notifications'] = ['my-notifications'];
+        if ($global) {
+            $map['settings']['notifications'][] = 'notification-management';
+        }
         if($global)$map['settings']['audit']=['activity-logs'];
         $map['hr']=['employees'=>['employee-list'],'attendance'=>['daily-attendance']];
         return $modules->map(function($module)use($map){

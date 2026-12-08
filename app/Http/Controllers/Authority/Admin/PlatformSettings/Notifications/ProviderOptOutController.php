@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers\Authority\Admin\PlatformSettings\Notifications;
 use App\Http\Controllers\Controller;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\PhoneOptOut;
+use App\Services\Public\Business\Admin\Settings\Notifications\PhoneOptOut;
 use Illuminate\Http\Request;
 final class ProviderOptOutController extends Controller
 {

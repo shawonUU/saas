@@ -17,19 +17,19 @@
             </span>
         </a>
         <div class="saas-header-actions" id="saas-header-actions"
-             data-notification-url="{{ route('business.admin.settings.business.notifications.latest', ['business'=>$storeCode]) }}"
-             data-notification-read-all="{{ route('business.admin.settings.business.notifications.read-all', ['business'=>$storeCode]) }}"
-             @if($adminUser && $business && \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
+             data-notification-url="{{ route('business.admin.settings.notifications.my-notifications.latest', ['business'=>$storeCode]) }}"
+             data-notification-read-all="{{ route('business.admin.settings.notifications.my-notifications.read-all', ['business'=>$storeCode]) }}"
+             @if($adminUser && $business && \App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
              data-pusher-key="{{ config('business_notifications.pusher.key') }}"
              data-pusher-cluster="{{ config('business_notifications.pusher.cluster') }}"
-             data-pusher-channel="{{ \App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::channel($business,$adminUser) }}"
-             data-pusher-auth="{{ route('business.admin.settings.business.notifications.pusher-auth',['business'=>$storeCode]) }}"
+             data-pusher-channel="{{ \App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::channel($business,$adminUser) }}"
+             data-pusher-auth="{{ route('business.admin.settings.notifications.my-notifications.pusher-auth',['business'=>$storeCode]) }}"
              @endif
-             @if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pushReady())
+             @if(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pushReady())
              data-vapid-key="{{ config('business_notifications.web_push.public_key') }}"
-             data-push-subscribe="{{ route('business.admin.settings.business.notifications.push-subscribe',['business'=>$storeCode]) }}"
-             data-push-unsubscribe="{{ route('business.admin.settings.business.notifications.push-unsubscribe',['business'=>$storeCode]) }}"
-             data-push-refresh="{{ route('business.admin.settings.business.notifications.push-refresh',['business'=>$storeCode]) }}"
+             data-push-subscribe="{{ route('business.admin.settings.notifications.my-notifications.push-subscribe',['business'=>$storeCode]) }}"
+             data-push-unsubscribe="{{ route('business.admin.settings.notifications.my-notifications.push-unsubscribe',['business'=>$storeCode]) }}"
+             data-push-refresh="{{ route('business.admin.settings.notifications.my-notifications.push-refresh',['business'=>$storeCode]) }}"
              @endif>
             @php($locationOptions=request()->attributes->get('available_branches',collect()))
             @if($locationOptions->count()>1)
@@ -59,7 +59,7 @@
                     </button>
                 </form>
             </div>
-            @include('public.business.admin.settings.business.notifications.partials.bell')
+            @include('public.business.admin.settings.notifications.my-notifications.partials.bell')
             @if($adminUser)
                 <div class="saas-popover-anchor" id="saas-profile-anchor">
                     <button type="button" class="saas-profile-trigger" id="saas-profile-trigger"

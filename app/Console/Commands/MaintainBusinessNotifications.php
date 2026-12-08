@@ -1,6 +1,6 @@
 <?php
 namespace App\Console\Commands;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationMaintenance,NotificationHealth,TwilioNotificationProvider};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationMaintenance,NotificationHealth,TwilioNotificationProvider};
 use Illuminate\Console\Command;
 final class MaintainBusinessNotifications extends Command
 {

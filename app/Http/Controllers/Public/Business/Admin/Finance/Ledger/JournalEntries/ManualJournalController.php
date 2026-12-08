@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers\Public\Business\Admin\Finance\Ledger\JournalEntries;
 use App\Http\Controllers\Controller;
-use App\Models\Accounts\Account;
+use App\Services\Public\Business\Admin\Finance\ChartOfAccounts\LedgerProfile;
 use App\Models\Accounts\ManualJournal;
 use App\Services\Public\Business\Admin\Finance\Ledger\JournalEntries\Accounting;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
@@ -12,7 +12,7 @@ use App\Services\Public\Business\Admin\Finance\FinanceReportScope;
 use App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess;
 
 class ManualJournalController extends Controller {
- public function index(Request $r,Access $a,FinanceReportScope $scope){$v=$a->check($r,'finance','ledger','journal-entries');$b=$v['business'];app(Accounting::class)->ensure($b);$v['accounts']=Account::where('business_id',$b->id)->where('is_active',true)->orderBy('code')->get();app(BranchAccess::class)->assertBusinessWide($v['business'],$v['user']);$v['financeScope']=$scope->resolve($r,$v['business'],$v['user']);$v['records']=Lists::page($scope->apply(ManualJournal::whereNull('deleted_at')->where('business_id',$b->id),$v['financeScope']),$r,['id'=>'number','branch_id'=>'number','approval_status'=>'text','posting_status'=>'text','reference_no'=>'text','voucher_type'=>'text','description'=>'text','created_at'=>'date']);return view('public.business.admin.retail.manual_journals.index',$v);}
+ public function index(Request $r,Access $a,FinanceReportScope $scope){$v=$a->check($r,'finance','ledger','journal-entries');$b=$v['business'];app(Accounting::class)->ensure($b);$v['accounts']=LedgerProfile::selectable($b)->orderBy('code')->get();app(BranchAccess::class)->assertBusinessWide($v['business'],$v['user']);$v['financeScope']=$scope->resolve($r,$v['business'],$v['user']);$v['records']=Lists::page($scope->apply(ManualJournal::whereNull('deleted_at')->where('business_id',$b->id),$v['financeScope']),$r,['id'=>'number','branch_id'=>'number','approval_status'=>'text','posting_status'=>'text','reference_no'=>'text','voucher_type'=>'text','description'=>'text','created_at'=>'date']);return view('public.business.admin.retail.manual_journals.index',$v);}
  public function store(Request $r,Access $a,ManualJournalService $service){
     $v=$a->check($r,'finance','ledger','journal-entries','create');
     $document=$service->submit($v['business'],$v['user'],$r->all());

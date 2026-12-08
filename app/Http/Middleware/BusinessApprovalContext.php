@@ -5,6 +5,7 @@ use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalRegist
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalScopeResolver;
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\DeferredApprovalService;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ class BusinessApprovalContext
     {
         if ($request->routeIs('business.admin.branch-context.switch')) return $next($request);
         // Personal notices and owner-only notification policy settings are non-posting operations, never approval documents.
-        if (in_array((string)$request->route()?->getName(), array_merge(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::personalWrites(),\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationRoutes::managementWrites()),true)) return $next($request);
+        if (in_array((string)$request->route()?->getName(), array_merge(NotificationRoutes::personalWrites(),NotificationRoutes::managementWrites()),true)) return $next($request);
         // The branch day service authorizes and refuses any conflicting approval policy; do not replay closure requests.
         if ($request->routeIs('business.admin.settings.business.business-date.branch.update','business.admin.settings.business.business-date.branch.close')) return $next($request);
         if ($request->isMethod('GET') || $request->isMethod('HEAD') || $request->isMethod('OPTIONS')) return $next($request);

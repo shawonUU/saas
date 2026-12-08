@@ -16,119 +16,54 @@ class Accounting
         '1010' => ['Petty Cash', 'asset'],
         '1100' => ['Bank Account', 'asset'],
         '1110' => ['Mobile Banking', 'asset'],
-        '1120' => ['Payment Gateway Balance', 'asset'],
         '1150' => ['Gateway Clearing', 'asset'],
 
         '1200' => ['Accounts Receivable', 'asset'],
-        '1210' => ['Customer Advances', 'asset'],
-        '1220' => ['Employee Advances', 'asset'],
         '1230' => ['Supplier Advances', 'asset'],
-        '1240' => ['Other Receivables', 'asset'],
 
         '1300' => ['Inventory', 'asset'],
         '1310' => ['Raw Materials Inventory', 'asset'],
-        '1320' => ['Work in Progress Inventory', 'asset'],
-        '1330' => ['Finished Goods Inventory', 'asset'],
         '1340' => ['Packaging Materials Inventory', 'asset'],
-        '1350' => ['Spare Parts Inventory', 'asset'],
-        '1360' => ['Stationery Inventory', 'asset'],
-        '1370' => ['Medicine Inventory', 'asset'],
 
-        '1400' => ['Prepaid Expenses', 'asset'],
-        '1410' => ['Prepaid Rent', 'asset'],
-        '1420' => ['Security Deposits', 'asset'],
-        '1430' => ['Tax Receivable', 'asset'],
         '1440' => ['VAT Input Receivable', 'asset'],
 
-        '1500' => ['Land', 'asset'],
-        '1510' => ['Building', 'asset'],
-        '1520' => ['Furniture and Fixtures', 'asset'],
-        '1530' => ['Computer and IT Equipment', 'asset'],
-        '1540' => ['Machinery and Equipment', 'asset'],
-        '1550' => ['Vehicles', 'asset'],
-        '1560' => ['Office Equipment', 'asset'],
-        '1570' => ['Accumulated Depreciation', 'asset'],
 
         // LIABILITIES: 2000 - 2999
         '2000' => ['Accounts Payable', 'liability'],
-        '2010' => ['Supplier Payables', 'liability'],
-        '2020' => ['Employee Payables', 'liability'],
-        '2030' => ['Salary Payable', 'liability'],
-        '2040' => ['Utility Bills Payable', 'liability'],
 
         '2100' => ['VAT Payable', 'liability'],
-        '2110' => ['Tax Payable', 'liability'],
-        '2120' => ['Withholding Tax Payable', 'liability'],
 
         '2200' => ['Customer Advances Received', 'liability'],
-        '2210' => ['Unearned Revenue', 'liability'],
-        '2220' => ['Student Fees Received in Advance', 'liability'],
-        '2230' => ['Customer Refund Payable', 'liability'],
 
-        '2300' => ['Short Term Loan', 'liability'],
-        '2310' => ['Long Term Loan', 'liability'],
-        '2320' => ['Lease Liabilities', 'liability'],
 
-        '2400' => ['Accrued Expenses', 'liability'],
-        '2410' => ['Interest Payable', 'liability'],
-        '2420' => ['Other Liabilities', 'liability'],
 
         // EQUITY: 3000 - 3999
         '3000' => ['Owner Capital', 'equity'],
         '3010' => ['Opening Equity', 'equity'],
-        '3020' => ['Additional Capital', 'equity'],
         '3030' => ['Owner Drawings', 'equity'],
         '3040' => ['Retained Earnings', 'equity'],
-        '3050' => ['Current Year Earnings', 'equity'],
-        '3060' => ['General Fund', 'equity'],
-        '3070' => ['Development Fund', 'equity'],
-        '3080' => ['Scholarship Fund', 'equity'],
 
         // INCOME: 4000 - 4999
         '4000' => ['Sales Revenue', 'income'],
         '4010' => ['Product Sales Revenue', 'income'],
-        '4020' => ['Service Revenue', 'income'],
         '4030' => ['Food and Beverage Revenue', 'income'],
-        '4040' => ['Tuition Fee Income', 'income'],
-        '4050' => ['Admission Fee Income', 'income'],
-        '4060' => ['Examination Fee Income', 'income'],
-        '4070' => ['Consultation Fee Income', 'income'],
-        '4080' => ['Medicine Sales Revenue', 'income'],
-        '4090' => ['Manufacturing Sales Revenue', 'income'],
 
         '4100' => ['Delivery Revenue', 'income'],
-        '4110' => ['Transport Fee Income', 'income'],
-        '4120' => ['Hostel Fee Income', 'income'],
-        '4130' => ['Laboratory Fee Income', 'income'],
-        '4140' => ['Registration Fee Income', 'income'],
-        '4150' => ['Book and Stationery Sales', 'income'],
-        '4160' => ['Membership Fee Income', 'income'],
-        '4170' => ['Rental Income', 'income'],
-        '4180' => ['Commission Income', 'income'],
-        '4190' => ['Donation and Grant Income', 'income'],
 
         '4200' => ['Sales Returns', 'income'],
         '4210' => ['Sales Discounts', 'income'],
-        '4220' => ['Purchase Discounts Received', 'income'],
         '4230' => ['Other Operating Income', 'income'],
 
-        '4300' => ['Interest Income', 'income'],
-        '4310' => ['Other Non-Operating Income', 'income'],
 
         // COST OF SALES: 5000 - 5999
         '5000' => ['Cost of Goods Sold', 'expense'],
-        '5010' => ['Raw Materials Consumed', 'expense'],
-        '5020' => ['Direct Labor Cost', 'expense'],
-        '5030' => ['Manufacturing Overhead', 'expense'],
         '5040' => ['Food and Beverage Cost', 'expense'],
-        '5050' => ['Medicine Purchase Cost', 'expense'],
         '5060' => ['Packaging Cost', 'expense'],
         '5070' => ['Freight and Carriage Inward', 'expense'],
         '5080' => ['Inventory Write-off', 'expense'],
         '5090' => ['Inventory Damage and Expiry', 'expense'],
 
         '5100' => ['Purchase Price Variance', 'expense'],
-        '5110' => ['Stock Adjustment Loss', 'expense'],
         '5120' => ['Production Wastage', 'expense'],
 
         // OPERATING EXPENSES: 6000 - 6999
@@ -138,55 +73,167 @@ class Accounting
         '6030' => ['Electricity Expense', 'expense'],
         '6040' => ['Water and Gas Expense', 'expense'],
         '6050' => ['Internet and Telephone Expense', 'expense'],
-        '6060' => ['Office Supplies Expense', 'expense'],
-        '6070' => ['Stationery Expense', 'expense'],
-        '6080' => ['Transport and Fuel Expense', 'expense'],
-        '6090' => ['Repair and Maintenance Expense', 'expense'],
 
         '6100' => ['Marketing and Advertising Expense', 'expense'],
         '6110' => ['Delivery and Courier Expense', 'expense'],
-        '6120' => ['Commission Expense', 'expense'],
         '6130' => ['Payment Gateway Fees', 'expense'],
         '6140' => ['Bank Charges', 'expense'],
-        '6150' => ['Software and IT Expense', 'expense'],
-        '6160' => ['Training and Development Expense', 'expense'],
-        '6170' => ['Travel and Entertainment Expense', 'expense'],
-        '6180' => ['Insurance Expense', 'expense'],
-        '6190' => ['Security Expense', 'expense'],
 
-        '6200' => ['Scholarship and Financial Aid Expense', 'expense'],
-        '6210' => ['Examination Expense', 'expense'],
-        '6220' => ['Laboratory Expense', 'expense'],
         '6230' => ['Cleaning Expense', 'expense'],
-        '6240' => ['Event and Sports Expense', 'expense'],
-        '6250' => ['Depreciation Expense', 'expense'],
 
-        '6300' => ['Bad Debt Expense', 'expense'],
-        '6310' => ['Interest Expense', 'expense'],
-        '6320' => ['Tax Expense', 'expense'],
-        '6330' => ['Other Administrative Expense', 'expense'],
-        '6340' => ['Other Operating Expense', 'expense'],
     ];
 
+    // ONLY TWO BUSINESS CATEGORY PROFILES are supported here.
+    // No config file, extra service class, or migration is required.
+    // DEFAULTS above is the 44-ledger dictionary (not auto-created for every business).
+    private const COMMON_CODES = [
+        '1000', '1010', '1100', '1110', '1200', '2000', '3000', '3010', '3030',
+        '3040', '4230', '6000', '6010', '6020', '6030', '6050', '6140',
+    ];
 
+    private const TRADE_CODES = [
+        '1150', '1230', '1300', '1440', '2100', '2200', '4000', '4100', '4200',
+        '4210', '5000', '5100', '6110', '6130',
+    ];
+
+    private const RETAIL_CODES = [
+        '4010', '5070', '5080', '6100',
+    ];
+
+    private const RESTAURANT_CODES = [
+        '1310', '1340', '4030', '5040', '5060', '5090', '5120', '6040', '6230',
+    ];
+
+    /**
+     * BusinessCategory.slug is the source of truth, never the business name or ID.
+     * `retail` is a compatibility alias for the seeded `general-retail` category.
+     * Unknown category => fail closed. Never initialize an unrelated chart.
+     *
+     * @return array<string, array{0:string, 1:string}>
+     */
+    public function defaultsForBusiness(Business $business): array
+    {
+        $slug = strtolower(trim((string) ($business->category?->slug ?? '')));
+        $specific = match ($slug) {
+            'general-retail', 'retail' => self::RETAIL_CODES,
+            'restaurant' => self::RESTAURANT_CODES,
+            default => throw ValidationException::withMessages([
+                'category' => 'Unsupported business category. Only Retail and Restaurant ledgers are configured.',
+            ]),
+        };
+
+        $codes = array_unique(array_merge(self::COMMON_CODES, self::TRADE_CODES, $specific));
+        $defaults = array_intersect_key(self::DEFAULTS, array_fill_keys($codes, true));
+        if (count($defaults) !== count($codes)) {
+            throw new \LogicException('A category ledger code is missing from Accounting::DEFAULTS.');
+        }
+        return $defaults;
+    }
+
+    /**
+     * Persist ONLY the selected category's accounts for a business.
+     * Previously created unrelated SYSTEM accounts with no history are removed.
+     * An unrelated account with journal history is retained (inactive) for audit,
+     * and custom user-created accounts are always left untouched.
+     */
     public function ensure(Business $business): void
     {
-        foreach (self::DEFAULTS as $code => [$name, $type]) {
-            Account::firstOrCreate(
-                [
-                    'business_id' => $business->id,
-                    'code' => (string) $code,
-                ],
-                [
-                    'name' => $name,
-                    'type' => $type,
-                    'is_system' => true,
-                    'is_active' => true,
-                ]
+        DB::transaction(function () use ($business): void {
+            $defaults = $this->defaultsForBusiness($business);
+            $this->ensureAccounts($business, $defaults);
+            $this->pruneUnusedSystemAccounts($business, $defaults);
+        });
+    }
+
+    private function ensureAccounts(Business $business, array $defaults): void
+    {
+        foreach ($defaults as $code => [$name, $type]) {
+            $account = Account::firstOrCreate(
+                ['business_id' => $business->id, 'code' => (string) $code],
+                ['name' => $name, 'type' => $type, 'is_system' => true, 'is_active' => true]
             );
+            // System accounts may have been inactivated by an earlier category change.
+            if ((bool) $account->is_system && ! (bool) $account->is_active) {
+                $account->update(['is_active' => true]);
+            }
         }
     }
 
+    private function pruneUnusedSystemAccounts(Business $business, array $defaults): void
+    {
+        // Never remove custom accounts, nor accounts linked to a posted journal.
+        $stale = Account::where('business_id', $business->id)
+            ->where('is_system', true)
+            ->whereNotIn('code', array_map('strval', array_keys($defaults)))
+            ->orderBy('id')->lockForUpdate()->get();
+        if ($stale->isEmpty()) return;
+
+        // Manual vouchers keep their selected account IDs inside draft_lines JSON,
+        // so unposted drafts need protection even though no FK points to accounts.
+        $draftIds = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('manual_journals')) {
+            DB::table('manual_journals')
+                ->where('business_id', $business->id)
+                ->whereNull('journal_id')
+                ->whereNotNull('draft_lines')
+                ->select('id', 'draft_lines')
+                ->orderBy('id')
+                ->chunkById(200, static function ($drafts) use (&$draftIds): void {
+                    foreach ($drafts as $draft) {
+                        $lines = json_decode((string) $draft->draft_lines, true);
+                        if (! is_array($lines)) continue;
+                        foreach ($lines as $line) {
+                            if (is_array($line) && isset($line['account_id'])) {
+                                $draftIds[(int) $line['account_id']] = true;
+                            }
+                        }
+                    }
+                });
+        }
+
+        foreach ($stale as $account) {
+            if (isset($draftIds[(int) $account->id])) continue;
+            if (JournalLine::where('business_id', $business->id)
+                ->where('account_id', $account->id)->exists()) {
+                if ((bool) $account->is_active) $account->update(['is_active' => false]);
+                continue;
+            }
+            $account->delete();
+        }
+    }
+
+    /**
+     * No automatic ledger creation for a code outside this business category.
+     * Custom accounts and old reversal accounts must already exist in the DB.
+     */
+    private function assertAllowedPostingAccounts(Business $business, string $source, array $lines, array $defaults): void
+    {
+        foreach ($lines as [$code]) {
+            $code = (string) $code;
+            if (isset($defaults[$code])) continue;
+
+            // Manual journals can use custom account numbers (>=8000). A historic
+            // system account can only be used for an explicit journal correction
+            // or cancellation, never for a new operational posting.
+            if (! in_array($source, ['manual', 'order_cancel'], true)) {
+                throw ValidationException::withMessages([
+                    'journal' => 'Ledger '.$code.' is not allowed for this business category.',
+                ]);
+            }
+            $account = Account::where('business_id', $business->id)
+                ->where('code', $code)->where('is_active', true)->first();
+            if (! $account) {
+                throw ValidationException::withMessages(['journal' => 'Account '.$code.' does not exist or is inactive.']);
+            }
+            if (! (bool) $account->is_system && (int) $code >= 8000) continue;
+            if ((bool) $account->is_system && JournalLine::where('business_id', $business->id)
+                ->where('account_id', $account->id)->exists()) continue;
+
+            throw ValidationException::withMessages([
+                'journal' => 'Ledger '.$code.' is not allowed for this business category.',
+            ]);
+        }
+    }
     public function post(
         Business $business,
         string $source,
@@ -195,12 +242,27 @@ class Accounting
         array $entries
     ): void {
         DB::transaction(function () use ($business, $source, $sourceId, $memo, $entries) {
+            // The existing source services used incorrect account codes in old builds.
+            // Remap them HERE to the correct permitted category ledgers without
+            // editing another application file or creating a new config.
+            $legacy = match ($source) {
+                'gateway_settlement' => ['6200' => '6130'], // gateway fee, not scholarship
+                'purchase_return' => ['6100' => '5100'],   // price variance, not marketing
+                default => [],
+            };
+            foreach ($legacy as $wrong => $right) {
+                if (! array_key_exists($wrong, $entries)) continue;
+                if (array_key_exists($right, $entries)) {
+                    throw ValidationException::withMessages(['journal' => 'Conflicting legacy and corrected ledger codes.']);
+                }
+                $entries[$right] = $entries[$wrong];
+                unset($entries[$wrong]);
+            }
             if($source==='opening')\App\Services\Public\Business\Admin\Configurations\Products\CatalogPostingGuard::checkVariant($business,$sourceId,$source);
             \App\Services\Public\Business\Admin\Inventory\Movements\InventoryPostingGuard::check($business,$source,$sourceId);
             \App\Services\Public\Business\Admin\Sales\SalesPostingGuard::check($business,$source,$sourceId);
             \App\Services\Public\Business\Admin\Finance\FinancePostingGuard::check($business,$source,$sourceId);
             if ($source==='purchase' && !DB::table('purchases')->where('business_id',$business->id)->where('id',$sourceId)->where('approval_status','Approved')->where('posting_status','posting')->lockForUpdate()->first()) throw ValidationException::withMessages(['purchase'=>'Receipt posting is not authorized.']);
-            $this->ensure($business);
 
             $debit = 0;
             $credit = 0;
@@ -252,6 +314,10 @@ class Accounting
                     'journal' => 'Transaction already posted.',
                 ]);
             }
+
+            $defaults = $this->defaultsForBusiness($business);
+            $this->assertAllowedPostingAccounts($business, $source, $filtered, $defaults);
+            $this->ensureAccounts($business, $defaults);
 
             $branch=app(\App\Services\Public\Business\Admin\Configurations\Branch\LedgerLocation::class)->branch($business,$source,$sourceId);
             $operationalDate=app(\App\Services\Public\Business\Admin\Settings\Business\BusinessDate\BranchDayService::class)->postingDate($business,$branch);

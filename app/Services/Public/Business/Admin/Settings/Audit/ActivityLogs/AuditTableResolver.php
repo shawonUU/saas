@@ -7,6 +7,7 @@ class AuditTableResolver
     private const TABLES = [
         'hr/employees/employee-list'=>'hr_employees','hr/attendance/daily-attendance'=>'hr_attendances',
         'configurations/branch'=>'branches','configurations/warehouse'=>'warehouses','settings/locations/warehouses'=>'warehouses',
+        'inventory/stock-in'=>'stock_in_receipts',
         'inventory/movements/stock-transfer'=>'stock_transfers', 'inventory/movements/stock-adjustment'=>'stock_adjustments',
         'inventory/movements/wastage'=>'restaurant_wastages','restaurant/production'=>'restaurant_productions',
         'sales/settings/pos-settings'=>'branch_pos_setting_requests',

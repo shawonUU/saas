@@ -9,7 +9,7 @@ $sold = (int)($soldCounts[$product->id] ?? 0);
 $detailUrl = route('business.customer.product', ['product'=>$product->id]);
 ?>
 
-<?php if (! $__env->hasRenderedOnce('d442617d-c858-4f08-889c-5dab4ec23b1f')): $__env->markAsRenderedOnce('d442617d-c858-4f08-889c-5dab4ec23b1f'); ?>
+<?php if (! $__env->hasRenderedOnce('3202bfd4-6b17-4cf9-9458-b7e5b9060f1b')): $__env->markAsRenderedOnce('3202bfd4-6b17-4cf9-9458-b7e5b9060f1b'); ?>
 <style>
 /* PRODUCT GRID: MAXIMUM 6 COLUMNS */
 .sf-products-grid {

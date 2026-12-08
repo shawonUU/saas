@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,NotificationRoutes};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,NotificationRoutes};
 use App\Services\Public\Business\Admin\Configurations\Branch\BranchRoutePolicy;
 
 class BusinessNotificationSystemTest extends TestCase
@@ -108,7 +108,7 @@ class BusinessNotificationSystemTest extends TestCase
     public function test_mobile_device_requires_account_and_session_and_explicit_reenable(): void
     {
         [$b,$maker,$first,$second]=$this->submit();
-        $devices=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\MobilePushDevices::class);
+        $devices=app(\App\Services\Public\Business\Admin\Settings\Notifications\MobilePushDevices::class);
         $token=str_repeat('fcm_test_token_',8);$devices->register($b,$first,'session-a','android',$token);
         $devices->register($b,$first,'session-a','android',$token);
         $this->assertDatabaseCount('business_mobile_push_devices',1);
@@ -126,7 +126,7 @@ class BusinessNotificationSystemTest extends TestCase
     public function test_mobile_push_queue_and_provider_unregistered_response(): void
     {
         [$b,$maker,$first]=$this->submit();
-        $devices=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\MobilePushDevices::class);
+        $devices=app(\App\Services\Public\Business\Admin\Settings\Notifications\MobilePushDevices::class);
         $file=tempnam(sys_get_temp_dir(),'fcm-test-');
         try{
             $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);
@@ -165,10 +165,57 @@ class BusinessNotificationSystemTest extends TestCase
         \Illuminate\Support\Facades\Mail::fake();$this->assertSame('skipped',app(NotificationChannels::class)->send($delivery,$b,$first,$notice));
         $this->assertSame(1,$service->visible($b,$first)->count());$this->noPosting();
     }
+    public function test_settings_notification_pages_and_legacy_bookmarks(): void
+    {
+        [$business, $owner] = $this->fixture();
+        $host = 'http://admin.'.$business->domain.'.'.config('saas.domain');
+        $personal = $host.'/settings/notifications/my-notifications';
+        $management = $host.'/settings/notifications/notification-management';
+        $old = $host.'/settings/business/notifications';
+
+        $this->actingAs($owner, 'business_admin');
+        $this->get($personal)->assertOk()->assertViewIs('public.business.admin.settings.notifications.my-notifications.index');
+        $this->get($management)->assertOk()->assertViewIs('public.business.admin.settings.notifications.notification-management.index');
+        $this->get($old.'?status=unread')->assertRedirect($personal.'?status=unread');
+        $this->get($old.'/management?module=settings')->assertRedirect($management.'?module=settings');
+    }
+
+    public function test_personal_leaf_permission_does_not_grant_business_management(): void
+    {
+        [$business, , $reviewer] = $this->fixture();
+        $host = 'http://admin.'.$business->domain.'.'.config('saas.domain');
+        $personal = $host.'/settings/notifications/my-notifications';
+        $management = $host.'/settings/notifications/notification-management';
+        $old = $host.'/settings/business/notifications';
+
+        $this->actingAs($reviewer, 'business_admin');
+        $this->get($personal)->assertForbidden();
+        $this->getJson($personal.'/latest')->assertOk();
+        $this->getJson($old.'/latest')->assertOk();
+        $this->post($old.'/preferences', ['email' => 1])->assertForbidden();
+
+        $settings = Module::where('slug', 'settings')->firstOrFail();
+        $menu = $settings->menus()->where('slug', 'notifications')->firstOrFail();
+        $child = $menu->children()->where('slug', 'my-notifications')->firstOrFail();
+        BusinessUserAccess::create([
+            'business_user_id' => $reviewer->id, 'module_id' => $settings->id, 'menu_id' => $menu->id,
+            'child_menu_id' => $child->id, 'can_view' => true, 'is_active' => true, 'approval_status' => 'Approved',
+        ]);
+        $this->get($personal)->assertOk();
+        $this->post($personal.'/event-mute', ['event' => 'approval.assigned', 'muted' => 1])->assertRedirect();
+        $mute = ['business_id' => $business->id, 'business_user_id' => $reviewer->id, 'event_type' => 'approval.assigned'];
+        $this->assertDatabaseHas('business_notification_event_mutes', $mute);
+        $this->post($old.'/event-mute', ['event' => 'approval.assigned', 'muted' => 0])->assertRedirect();
+        $this->assertDatabaseMissing('business_notification_event_mutes', $mute);
+        $this->get($management)->assertForbidden();
+        $this->post($management.'/automation')->assertForbidden();
+        $this->post($old.'/management')->assertForbidden();
+    }
+
     public function test_phase5_non_owner_cannot_open_management(): void
     {
-        [$b,$maker,$first]=$this->submit();$request=\Illuminate\Http\Request::create('/settings/business/notifications/management','GET');$request->attributes->set('current_business',$b->fresh());$request->setUserResolver(fn($guard=null)=>$first->fresh());
-        $controller=app(\App\Http\Controllers\Public\Business\Admin\Settings\Business\Notifications\NotificationManagementController::class);
+        [$b,$maker,$first]=$this->submit();$request=\Illuminate\Http\Request::create('/settings/notifications/notification-management','GET');$request->attributes->set('current_business',$b->fresh());$request->setUserResolver(fn($guard=null)=>$first->fresh());
+        $controller=app(\App\Http\Controllers\Public\Business\Admin\Settings\Notifications\NotificationManagement\NotificationManagementController::class);
         try{$controller->index($request);$this->fail('Non-owner reached notification management.');}catch(HttpException $e){$this->assertSame(403,$e->getStatusCode());}
     }
     public function test_endpoint_allowlist_and_explicit_personal_routes(): void
@@ -176,7 +223,7 @@ class BusinessNotificationSystemTest extends TestCase
         foreach(['http://fcm.googleapis.com/x','https://127.0.0.1/x','https://fcm.googleapis.com.evil.example/x','https://user@fcm.googleapis.com/x','https://fcm.googleapis.com:8443/x'] as $url)$this->assertFalse(NotificationChannels::allowedEndpoint($url));
         $this->assertTrue(NotificationChannels::allowedEndpoint('https://fcm.googleapis.com/fcm/send/example'));
         foreach(NotificationRoutes::personalWrites() as $name)$this->assertSame('personal',BranchRoutePolicy::classify($name));
-        $this->assertSame('legacy-primary',BranchRoutePolicy::classify('business.admin.settings.business.notifications.unknown'));
+        $this->assertSame('legacy-primary',BranchRoutePolicy::classify('business.admin.settings.notifications.my-notifications.unknown'));
         foreach(NotificationRoutes::managementWrites() as $name)$this->assertSame('management',BranchRoutePolicy::classify($name));
     }
     public function test_paid_phone_channels_require_verified_consent_and_do_not_resend_revoked_targets(): void
@@ -185,7 +232,7 @@ class BusinessNotificationSystemTest extends TestCase
         $this->workflow($b,'purchase-orders',[$first,$second]);
         $sid='VE'.str_repeat('a',32);$serviceSid='VA'.str_repeat('b',32);$account='AC'.str_repeat('c',32);$phone='+8801700000000';
         config(['business_notifications.phone'=>['verify_enabled'=>true,'sms_enabled'=>true,'whatsapp_enabled'=>true,'account_sid'=>$account,'api_key_sid'=>'SK'.str_repeat('d',32),'api_key_secret'=>'test-secret','verify_service_sid'=>$serviceSid,'sms_service_sid'=>'MG'.str_repeat('e',32),'whatsapp_service_sid'=>'MG'.str_repeat('f',32),'whatsapp_from'=>'whatsapp:+15555550100','whatsapp_content_sid'=>'HX'.str_repeat('1',32),'allowed_prefixes'=>'+8801','daily_verification_limit'=>10,'daily_message_limit'=>10]]);
-        $contacts=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\PhoneNotificationContacts::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\TwilioNotificationProvider::class);
+        $contacts=app(\App\Services\Public\Business\Admin\Settings\Notifications\PhoneNotificationContacts::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Notifications\TwilioNotificationProvider::class);
         \Illuminate\Support\Facades\Http::preventStrayRequests();
         \Illuminate\Support\Facades\Http::fake([
             'https://verify.twilio.com/v2/Services/'.$serviceSid.'/Verifications'=>\Illuminate\Support\Facades\Http::response(['sid'=>$sid,'to'=>$phone,'status'=>'pending','service_sid'=>$serviceSid]),
@@ -217,7 +264,7 @@ class BusinessNotificationSystemTest extends TestCase
     public function test_phone_budget_is_persistent_and_bounded(): void
     {
         config(['business_notifications.phone.daily_verification_limit'=>3]);
-        $budget=\App\Services\Public\Business\Admin\Settings\Business\Notifications\PhoneNotificationBudget::class;
+        $budget=\App\Services\Public\Business\Admin\Settings\Notifications\PhoneNotificationBudget::class;
         for($i=0;$i<3;$i++)$this->assertTrue($budget::reserve('verify',1,1,'+8801700000000'));
         $this->assertFalse($budget::reserve('verify',1,1,'+8801700000000'));
         $this->assertFalse($budget::reserve('verify',2,2,'+8801800000000'));
@@ -227,19 +274,19 @@ class BusinessNotificationSystemTest extends TestCase
         [$b,$maker,$first,$second]=$this->submit();$service=app(NotificationService::class);$service->importPending();
         $this->travel(1)->days();
         DB::table('business_notification_automation')->insert(['business_id'=>$b->id,'daily'=>true,'timezone'=>'Asia/Dhaka','run_time'=>'00:00','revision'=>(string)Str::uuid(),'updated_by'=>$maker->id,'created_at'=>now()->subDays(2),'updated_at'=>now()->subDays(2)]);
-        $automation=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationAutomation::class);
+        $automation=app(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationAutomation::class);
         $automation->run($service);$automation->run($service);
         $summary=$service->visible($b,$first)->where('category','automation')->firstOrFail();
         $this->assertSame('automation.daily-summary',$summary->data['event']);$this->assertSame(1,$service->visible($b,$first)->where('category','automation')->count());
         $this->assertSame(0,$service->visible($b,$second)->where('category','automation')->count());$this->assertStringContainsString('1 notifications',$summary->data['message']);
-        $this->assertFalse(in_array('sms',\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::allowedChannels('automation.daily-summary'),true));$this->noPosting();
+        $this->assertFalse(in_array('sms',\App\Services\Public\Business\Admin\Settings\Notifications\NotificationPolicy::allowedChannels('automation.daily-summary'),true));$this->noPosting();
     }
     public function test_phase6_pending_reminder_rechecks_assignee_and_age(): void
     {
         [$b,$maker,$first,$second]=$this->submit();$service=app(NotificationService::class);$service->importPending();
         $this->travel(2)->days();
         DB::table('business_notification_automation')->insert(['business_id'=>$b->id,'reminder'=>true,'timezone'=>'Asia/Dhaka','run_time'=>'00:00','min_age_hours'=>24,'revision'=>(string)Str::uuid(),'updated_by'=>$maker->id,'created_at'=>now()->subDays(3),'updated_at'=>now()->subDays(3)]);
-        $automation=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationAutomation::class);$automation->run($service);$automation->run($service);
+        $automation=app(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationAutomation::class);$automation->run($service);$automation->run($service);
         $notice=$service->visible($b,$first)->where('category','automation')->firstOrFail();$this->assertSame('automation.approval-reminder',$notice->data['event']);$this->assertTrue($automation->current($service,$b,$first,$notice));
         $this->assertSame(0,$service->visible($b,$second)->where('category','automation')->count());$first->accesses()->update(['can_view'=>false]);
         $this->assertFalse($automation->current($service,$b,$first->fresh(),$notice));$this->noPosting();
@@ -252,7 +299,7 @@ class BusinessNotificationSystemTest extends TestCase
         $job=['business_id'=>$b->id,'business_user_id'=>$first->id,'notification_id'=>$notice->id,'channel'=>'sms','target_id'=>999,'status'=>'accepted','available_at'=>now(),'accepted_at'=>now(),'provider_sid'=>$sid,'provider_status'=>'queued','provider_next_check_at'=>now()->subMinute(),'created_at'=>now(),'updated_at'=>now()];
         $id=DB::table('business_notification_deliveries')->insertGetId($job);
         \Illuminate\Support\Facades\Http::preventStrayRequests();\Illuminate\Support\Facades\Http::fake(['https://api.twilio.com/2010-04-01/Accounts/'.$account.'/Messages/'.$sid.'.json'=>\Illuminate\Support\Facades\Http::response(['sid'=>$sid,'account_sid'=>$account,'status'=>'undelivered','error_code'=>30003])]);
-        $maintenance=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationMaintenance::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Business\Notifications\TwilioNotificationProvider::class);
+        $maintenance=app(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationMaintenance::class);$provider=app(\App\Services\Public\Business\Admin\Settings\Notifications\TwilioNotificationProvider::class);
         $this->assertSame(['checked'=>1,'errors'=>0],$maintenance->poll($provider));$this->assertSame(['checked'=>0,'errors'=>0],$maintenance->poll($provider));
         \Illuminate\Support\Facades\Http::assertSentCount(1);$this->assertDatabaseHas('business_notification_deliveries',['id'=>$id,'status'=>'accepted','provider_status'=>'undelivered','provider_error_code'=>30003,'provider_next_check_at'=>null]);
         DB::table('business_notification_automation')->insert(['business_id'=>$b->id,'retention_days'=>30,'revision'=>(string)Str::uuid(),'updated_by'=>$maker->id,'created_at'=>now(),'updated_at'=>now()]);

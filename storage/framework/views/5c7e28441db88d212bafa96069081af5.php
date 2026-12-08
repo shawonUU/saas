@@ -1,0 +1,2 @@
+<a class="ret-btn alt" href="<?php echo e(route('business.admin.sales.orders.show',['order'=>$record->id])); ?>"><?php echo e(t('View / Edit','দেখুন / সম্পাদনা')); ?></a>
+<?php /**PATH C:\laragon\www\saas-backend\resources\views/public/business/admin/sales/orders/partials/row-actions.blade.php ENDPATH**/ ?>

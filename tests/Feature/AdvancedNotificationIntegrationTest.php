@@ -1,6 +1,6 @@
 <?php
 namespace Tests\Feature;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{PhoneOptOut,NotificationPolicy};
+use App\Services\Public\Business\Admin\Settings\Notifications\{PhoneOptOut,NotificationPolicy};
 use App\Services\Public\Business\Public\Ecommerce\Account\Notifications\CustomerOrderNotifications;
 use App\Models\{Business,BusinessCategory,BusinessCustomer,User};
 use App\Models\Public\Business\Admin\Sales\Orders\Order;

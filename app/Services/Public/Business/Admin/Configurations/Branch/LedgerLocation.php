@@ -45,6 +45,14 @@ final class LedgerLocation
             if(!$doc||!$doc->branch_id)throw ValidationException::withMessages(['journal'=>'Posting source has no branch.']);
             return $this->checked($business,(int)$doc->branch_id);
         }
+        if ($source === 'stock_in') {
+            $receipt = DB::table('stock_in_receipts')->where('business_id', $tenant)->where('id', $id)
+                ->whereIn('type', ['opening_balance', 'owner_contribution'])->where('total', '>', 0)
+                ->where('approval_status', 'Approved')->where('posting_status', 'posting')->whereNull('deleted_at')->lockForUpdate()->first();
+            if (!$receipt) throw ValidationException::withMessages(['journal' => t('Stock receipt is unavailable.', 'স্টক ইন রিসিট ব্যবহারযোগ্য নয়।')]);
+            app(DocumentLocation::class)->verify($business, (int) $receipt->branch_id, (int) $receipt->warehouse_id);
+            return (int) $receipt->branch_id;
+        }
         if(in_array($source,['stock_adjustment','restaurant_wastage'],true)){
             $table=$source==='stock_adjustment'?'stock_adjustments':'restaurant_wastages';
             $warehouse=DB::table($table)->where('business_id',$tenant)->where('id',$id)->value('warehouse_id');

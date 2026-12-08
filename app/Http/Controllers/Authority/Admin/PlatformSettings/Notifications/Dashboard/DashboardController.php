@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Authority\Admin\PlatformSettings\Notifications\Da
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationHealth,NotificationDeliveryQueue};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationHealth,NotificationDeliveryQueue};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 final class DashboardController extends Controller

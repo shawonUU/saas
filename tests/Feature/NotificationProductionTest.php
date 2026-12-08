@@ -1,6 +1,6 @@
 <?php
 namespace Tests\Feature;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationDeliveryQueue as Queue;
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationDeliveryQueue as Queue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

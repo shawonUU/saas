@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Public\Business\Admin\Finance\ChartOfAccounts\Acc
 
 use App\Http\Controllers\Controller;
 use App\Models\Accounts\Account;
+use App\Services\Public\Business\Admin\Finance\ChartOfAccounts\LedgerProfile;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
 use App\Services\Public\Business\Admin\Shared\Lists;
 use App\Services\Public\Business\Admin\Finance\Ledger\JournalEntries\Accounting;
@@ -17,7 +18,7 @@ class AccountController extends Controller
         $v = $a->check($r, 'finance', 'chart-of-accounts', 'account-list');
         app(Accounting::class)->ensure($v['business']);
         $v['title'] = 'Chart of Accounts';
-        $v['records'] = Lists::page(Account::where('business_id', $v['business']->id), $r, [
+        $v['records'] = Lists::page(LedgerProfile::chart($v['business']), $r, [
             'id' => 'number', 'code' => 'text', 'name' => 'text', 'name_bn' => 'text',
             'type' => 'text', 'is_system' => 'number', 'is_active' => 'number',
         ]);

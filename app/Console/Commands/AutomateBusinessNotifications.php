@@ -1,6 +1,6 @@
 <?php
 namespace App\Console\Commands;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationAutomation,NotificationHealth,NotificationService};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationAutomation,NotificationHealth,NotificationService};
 use Illuminate\Console\Command;
 final class AutomateBusinessNotifications extends Command
 {

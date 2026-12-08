@@ -433,7 +433,7 @@
 
 @include('portals.partials.ui-controls',['adminSearchSelect'=>true])
 @include('portals.partials.admin-interaction-script')
-@if(\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
+@if(\App\Services\Public\Business\Admin\Settings\Notifications\NotificationChannels::pusherReady() && is_file(public_path('js/pusher.min.js')))
 <script src="{{ asset('js/pusher.min.js') }}"></script>
 @endif
 @include('public.business.admin.settings.business.profile.partials.header-script')

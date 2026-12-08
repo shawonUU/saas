@@ -7,6 +7,7 @@ use App\Services\Public\Business\Admin\Configurations\Approval\MasterDataApprova
 use App\Services\Public\Business\Admin\Configurations\Branch\{BranchAccess,BranchMembershipService,BranchStockQuery,PrimaryWarehouseAvailability};
 use App\Services\Public\Business\Admin\Approval\Core\{ApprovalActionRegistry as Actions,ApprovalPolicyResolver};
 use App\Services\Public\Business\Admin\Inventory\Movements\Inventory;
+use App\Services\Public\Business\Admin\Settings\NavigationManagement\SidebarNavigation;
 use App\Services\Public\Business\Admin\Inventory\Movements\StockTransfer\StockTransferService;
 use App\Services\BusinessSubscriptionService;
 use Database\Seeders\ModuleMenuSeeder;
@@ -40,6 +41,27 @@ class BranchWarehouseFoundationTest extends TestCase
         $request=$master->submit($b,$owner,'warehouse','create',['code'=>'OUTLET-WH','name'=>'Outlet Store','branch_id'=>$id,'is_active'=>true]);
         $this->assertSame('Approved',$request->approval_status);return [$id,Warehouse::findOrFail($request->record_id)];
     }
+    public function test_notification_navigation_in_a_secondary_branch_respects_the_owner_and_staff_grants(): void
+    {
+        [$business, $owner, $staff, $main] = $this->tenant();
+        [$branchId] = $this->secondary($business, $owner);
+        app(BranchMembershipService::class)->submit($business, $owner, $staff->id, [(int) $main->branch_id, $branchId], false);
+        $module = Module::where('slug', 'settings')->firstOrFail();
+        $menu = $module->menus()->where('slug', 'notifications')->firstOrFail();
+        BusinessUserAccess::create([
+            'business_user_id' => $staff->id, 'module_id' => $module->id, 'menu_id' => $menu->id,
+            'child_menu_id' => null, 'can_view' => true, 'is_active' => true, 'approval_status' => 'Approved',
+        ]);
+
+        $request = request();
+        $request->attributes->set('current_business', $business);
+        $request->attributes->set('current_branch', app(BranchAccess::class)->active($business)->findOrFail($branchId));
+        $sidebar = app(SidebarNavigation::class);
+        $this->assertTrue($sidebar->hasChild($request, $owner, 'settings', 'notifications', 'notification-management'));
+        $this->assertTrue($sidebar->hasChild($request, $staff, 'settings', 'notifications', 'my-notifications'));
+        $this->assertFalse($sidebar->hasChild($request, $staff, 'settings', 'notifications', 'notification-management'));
+    }
+
     public function test_single_branch_is_provisioned_and_existing_inventory_stays_unchanged(): void
     {
         [$b,$owner,$staff,$main]=$this->tenant();$access=app(BranchAccess::class);$branch=$access->ensureDefault($b);

@@ -2,7 +2,7 @@
 namespace App\Console\Commands;
 
 use App\Models\{Business,BusinessUser};
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationChannels,OperationalNotificationScanner,NotificationAutomation,NotificationHealth,NotificationDeliveryQueue};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationChannels,OperationalNotificationScanner,NotificationAutomation,NotificationHealth,NotificationDeliveryQueue};
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +12,7 @@ class DispatchBusinessNotifications extends Command
     protected $description='Import committed approval notifications and deliver configured channels without changing business transactions';
     public function handle(NotificationService $service,NotificationChannels $channels,NotificationDeliveryQueue $queue): int
     {
-        if(!$service->ready()||!NotificationAutomation::ready()||!\App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationPolicy::ready()){$this->error('Run all notification migrations first.');return self::FAILURE;}
+        if(!$service->ready()||!NotificationAutomation::ready()||!\App\Services\Public\Business\Admin\Settings\Notifications\NotificationPolicy::ready()){$this->error('Run all notification migrations first.');return self::FAILURE;}
         $scanner=app(OperationalNotificationScanner::class);$nextScan=0;$nextHealth=0;$nextRecovery=0;$nextOldest=0;
         do {
             if(app()->isDownForMaintenance()){if(!$this->option('watch'))return self::SUCCESS;sleep(2);continue;}

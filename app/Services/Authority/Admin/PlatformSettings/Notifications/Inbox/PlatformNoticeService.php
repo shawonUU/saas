@@ -2,7 +2,7 @@
 namespace App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox;
 use App\Models\{Business,BusinessSubscription,BusinessUser};
 use App\Services\Authority\Admin\PlatformSettings\Notifications\Templates\PlatformTemplates;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\NotificationService;
+use App\Services\Public\Business\Admin\Settings\Notifications\NotificationService;
 use Illuminate\Support\Facades\{DB,Schema};
 use Carbon\CarbonImmutable;
 final class PlatformNoticeService

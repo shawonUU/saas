@@ -7,6 +7,8 @@ use App\Models\Accounts\{Account,ManualJournal,Journal};
 use App\Services\Public\Business\Admin\Approval\Core\ApprovalActionRegistry as Actions;
 use App\Services\Public\Business\Admin\Finance\FinanceDocumentService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Collection;
+use App\Services\Public\Business\Admin\Finance\ChartOfAccounts\LedgerProfile;
 
 class ManualJournalService extends FinanceDocumentService
 {
@@ -19,24 +21,32 @@ class ManualJournalService extends FinanceDocumentService
     }
     protected function createDocument(Business $business,array $data,array $identity): Model
     {
+        $accountIds = array_unique(array_map('intval', array_column($data['lines'], 'account_id')));
+        $accounts = LedgerProfile::selectable($business)->orderBy('accounts.id')
+            ->lockForUpdate()->findOrFail(array_values($accountIds))->keyBy('id');
+
         $lines=[];
         foreach($data['lines'] as $line){
-            $account=Account::where('business_id',$business->id)->whereNull('deleted_at')->where('is_active',true)->lockForUpdate()->findOrFail($line['account_id']);
+            $account = $accounts->get((int) $line['account_id']);
             $lines[]=['account_id'=>(int)$account->id,'account_code'=>(string)$account->code,'account_name'=>$account->name,'debit'=>$this->money($line['debit']),'credit'=>$this->money($line['credit'])];
         }
-        $this->entries($business,$data['voucher_type'],$lines);
+        $this->entries($business, $data['voucher_type'], $lines, $accounts);
         return ManualJournal::create($identity+['voucher_type'=>$data['voucher_type'],'reference_no'=>getGenerateCode(ManualJournal::where('business_id',$business->id),'reference_no',$data['voucher_type']),'description'=>$data['description'],'draft_lines'=>json_encode($lines,JSON_THROW_ON_ERROR)]);
     }
     private function lines(Model $doc): array
     {
         return json_decode((string)$doc->draft_lines,true,512,JSON_THROW_ON_ERROR);
     }
-    private function entries(Business $business,string $type,array $lines): array
+    private function entries(Business $business, string $type, array $lines, ?Collection $accounts = null): array
     {
         if (!in_array($type,['PV','RV','CV','JV'],true)||count($lines)<2||count($lines)>30) $this->fail('Invalid voucher or number of lines.','lines');
+        // A saved voucher retains its reviewed accounts when the business changes category.
+        $accounts ??= Account::where('business_id', $business->id)->whereNull('deleted_at')
+            ->where('is_active', true)->whereIn('id', array_column($lines, 'account_id'))
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $entries=[];$totalDebit=0;$totalCredit=0;$cashDebit=0;$cashCredit=0;
         foreach($lines as $line){
-            $account=Account::where('business_id',$business->id)->whereNull('deleted_at')->where('is_active',true)->lockForUpdate()->find($line['account_id']);
+            $account = $accounts->get((int) $line['account_id']);
             if (!$account||(string)$account->code!==$line['account_code']||$account->name!==$line['account_name']) $this->fail('Voucher account changed or became inactive. Cancel and resubmit.','lines');
             $code=(string)$account->code;
             if (isset($entries[$code])) $this->fail('Select each account only once.','lines');

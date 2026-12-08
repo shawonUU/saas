@@ -7,7 +7,7 @@ use App\Services\Authority\Admin\Authorization\AccessControl\AuthorityAccess;
 use App\Services\Authority\Admin\PlatformSettings\Notifications\Announcements\AnnouncementService;
 use App\Services\Authority\Admin\PlatformSettings\Notifications\ChannelAccess\AuthorityChannelPolicy;
 use App\Services\Authority\Admin\PlatformSettings\Notifications\Inbox\PlatformNoticeService;
-use App\Services\Public\Business\Admin\Settings\Business\Notifications\{NotificationService,NotificationPolicy};
+use App\Services\Public\Business\Admin\Settings\Notifications\{NotificationService,NotificationPolicy};
 use App\Services\BusinessSubscriptionService;
 use Database\Seeders\ModuleMenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
