@@ -162,7 +162,7 @@ class ModuleMenuSeeder extends Seeder
         ];
         $profiles=[
             'retail'=>[
-                'sales'=>['orders'=>[],'retail-pos'=>'*','quotations'=>[],'invoices'=>[],'returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
+                'sales'=>['orders'=>[],'retail-pos'=>'*','returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
                 'inventory'=>['stock-in'=>[],'stock'=>'*','movements'=>['stock-transfer','stock-adjustment','stock-count']],
                 'purchase'=>['purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
@@ -171,7 +171,7 @@ class ModuleMenuSeeder extends Seeder
             ],
             'restaurant'=>[
                 'configurations'=>['ingredients'=>[],'recipes'=>[],'modifiers'=>[],'dining-areas'=>[],'tables'=>[],'kitchen-stations'=>[]],
-                'sales'=>['orders'=>[],'restaurant-pos'=>'*','invoices'=>[],'returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
+                'sales'=>['orders'=>[],'restaurant-pos'=>'*','returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'restaurant'=>['dining'=>'*','kitchen-display'=>'*','production'=>[],'reports'=>'*'],
                 'inventory'=>['stock-in'=>[],'stock'=>'*','movements'=>'*'],
                 'purchase'=>['requisitions'=>[],'purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
@@ -208,8 +208,6 @@ class ModuleMenuSeeder extends Seeder
             $legacy=[
                     'sales'=>[
                         'orders'=>['order-list','new-order','order-details'],
-                        'quotations'=>['quotation-list','new-quotation'],
-                        'invoices'=>['invoice-list','new-invoice'],
                         'returns'=>['return-list','new-return'],
                     ],
                     'purchase'=>[
@@ -278,3 +276,6 @@ class ModuleMenuSeeder extends Seeder
         });
     }
 }
+
+// Online Orders
+//
