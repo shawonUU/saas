@@ -44,8 +44,6 @@ class ModuleMenuSeeder extends Seeder
                 ['orders','Orders','অর্ডার','receipt',[]],
                 ['retail-pos','POS','পস','pos',[]],
                 ['restaurant-pos','POS','পস','pos',[]],
-                ['quotations','Quotations','কোটেশন','file-text',[]],
-                ['invoices','Sales Invoices','বিক্রয় ইনভয়েস','file-check',[]],
                 ['returns','Sales Returns','বিক্রয় রিটার্ন','undo-2',[]],
                 ['discounts','Discounts','ডিসকাউন্ট','badge-percent',[[ 'coupons','Coupons','কুপন',null],['price-rules','Price Rules','মূল্যছাড়ের নিয়ম',null]]],
                 ['reports','Sales Reports','বিক্রয় রিপোর্ট','chart-bar',[[ 'sales-summary','Sales Summary','বিক্রয় সারাংশ',null]]],

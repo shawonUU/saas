@@ -15,12 +15,28 @@ use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
-    public function index(Request $r, Access $a)
+    public function index(Request $r, Access $a, \App\Services\Public\Business\Admin\Sales\Orders\OrderWorkspace $workspace)
     {
         $v = $a->check($r, 'sales', 'orders');
-        $v['title'] = 'Orders';
-        $v['records'] = Lists::page(app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->whereNull('deleted_at')->where(fn($q)=>$q->where('status','!=','draft')->orWhereNotNull('approval_input')), $r, ['id' => 'number', 'order_no' => 'text', 'channel' => 'text', 'customer_name' => 'text', 'customer_phone' => 'text', 'subtotal' => 'number', 'discount' => 'number', 'total' => 'number', 'paid' => 'number', 'status' => 'text', 'approval_status'=>'text','posting_status'=>'text', 'delivery_status' => 'text', 'created_at' => 'date']);
-
+        $v['title'] = t('All Orders', 'সকল অর্ডার');
+        $query = $workspace->query($v['business'], $v['user'], $r);
+        $v['records'] = Lists::page($query, $r, [
+            'id'=>'number', 'order_no'=>'text', 'channel'=>'text', 'service_type'=>'text',
+            'customer_name'=>'text', 'total'=>'number', 'paid'=>'number', 'status'=>'text',
+            'approval_status'=>'text', 'posting_status'=>'text', 'delivery_status'=>'text',
+            'created_at'=>'date',
+        ]);
+        $ids=$v['records']->getCollection()->pluck('id')->map(fn($id)=>(int)$id)->all();
+        $v['kitchenByOrder']=$workspace->kitchen($ids,(int)$v['business']->id);
+        $v['shipments']=\App\Models\Retail\CourierShipment::where('business_id',$v['business']->id)
+            ->whereIn('order_id',$ids)->orderByDesc('id')->get()->unique('order_id')->keyBy('order_id');
+        $v['salesPermissions']=$a->permissions($v,'sales','orders');
+        $v['canRestaurant']=$v['modules']->firstWhere('slug','sales')?->menus->contains('slug','restaurant-pos') ?? false;
+        $v['canOnline']=$v['modules']->firstWhere('slug','ecommerce')?->menus->contains('slug','online-orders') ?? false;
+        $v['canLogistics']=$v['modules']->firstWhere('slug','logistics')?->menus->contains('slug','delivery') ?? false;
+        $v['restaurantPermissions']=$v['canRestaurant'] ? $a->permissions($v,'sales','restaurant-pos') : [];
+        $v['onlinePermissions']=$v['canOnline'] ? $a->permissions($v,'ecommerce','online-orders','online-order-list') : [];
+        $v['deliveryPermissions']=$v['canLogistics'] ? $a->permissions($v,'logistics','delivery','delivery-list') : [];
         return view('public.business.admin.sales.orders.index', $v);
     }
 

@@ -4,7 +4,7 @@
     $currentAuthorityRoute = (string)(request()->route()?->getName() ?? '');
     $authIcons = [
        'businesses'=>'store','business-navigation'=>'boxes','platform-settings'=>'sliders',
-       'authorization'=>'shield','audit'=>'chart','dashboard'=>'grid'
+       'authorization'=>'shield','audit'=>'history','dashboard'=>'grid'
     ];
 @endphp
 <aside class="workspace-sidebar aa-business-sidebar" aria-label="{{ t('Authority navigation','অথরিটি নেভিগেশন') }}" id="ws-sidebar-navigation">
@@ -21,6 +21,7 @@
         <symbol id="rs-i-book" viewBox="0 0 24 24"><path d="M12 6c-2-2-6-2-9-1v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1ZM12 6v14"/></symbol>
         <symbol id="rs-i-shield" viewBox="0 0 24 24"><path d="m12 2 9 4v6c0 5-3.5 8-9 10-5.5-2-9-5-9-10V6l9-4Z"/><path d="m8 12 3 3 5-6"/></symbol>
         <symbol id="rs-i-chart" viewBox="0 0 24 24"><path d="M4 20V4m0 16h17M8 16v-4m5 4V7m5 9v-6"/></symbol>
+        <symbol id="rs-i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v6h6M12 7v5l3 2"/></symbol>
         <symbol id="rs-i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 0 1 4.9.7c0 2-2.5 2.3-2.5 4.3M12 17.5v.2"/></symbol>
         <symbol id="rs-i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/></symbol>
         <symbol id="rs-i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
