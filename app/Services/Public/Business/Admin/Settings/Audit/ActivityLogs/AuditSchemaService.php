@@ -159,6 +159,8 @@ class AuditSchemaService
 
     private function dateExpression(string $table, string $row, bool $scoped): string
     {
+        // Platform subscription receipts are dated independently of a tenant's open operating day.
+        if ($table === 'subscription_payments') return 'COALESCE('.$row.'.`business_date`, CURRENT_DATE())';
         if ($table === 'business_day_settings') return 'COALESCE('.$row.'.`open_date`, CURRENT_DATE())';
         if ($table === 'business_day_closures') return 'COALESCE('.$row.'.`next_business_date`, CURRENT_DATE())';
         if (! $scoped) return $table === 'businesses' ? 'COALESCE(@saas_business_date, CURRENT_DATE())' : 'NULL';
@@ -180,7 +182,7 @@ class AuditSchemaService
 
     private function secret(string $column): bool
     {
-        return (bool) preg_match('/password|token|secret|credential|api_key|private_key|session|cookie|signature|card_number|cvv|authorization|otp|pin|payload|raw_body|auth_code|hash/i', $column);
+        return (bool) preg_match('/password|token|secret|credential|api_key|private_key|session|cookie|signature|card_number|cvv|authorization|otp|pin|payload|raw_body|auth_code|hash|^gateway_url$|^proof_path$/i', $column);
     }
 
     private function triggerName(string $suffix, string $table): string

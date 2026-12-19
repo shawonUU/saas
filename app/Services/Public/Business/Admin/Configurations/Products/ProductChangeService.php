@@ -30,7 +30,7 @@ final class ProductChangeService
         if ($product?->is_ingredient && ! (bool)($input['track_stock'] ?? false)) {
             throw ValidationException::withMessages(['track_stock' => t('Ingredients must track stock.', 'উপকরণের স্টক ট্র্যাক করতে হবে।')]);
         }
-        if ($product && (bool) $product->track_stock !== (bool)($input['track_stock'] ?? false) && DB::table('order_items as items')->join('orders', 'orders.id', '=', 'items.order_id')->where('items.business_id', $b)->where('orders.business_id', $b)->where('orders.channel', 'restaurant')->where('orders.status', 'draft')->whereIn('items.variant_id', $product->variants()->pluck('id'))->whereNotIn('items.kitchen_status', ['draft', 'void'])->exists()) {
+        if ($product && (bool) $product->track_stock !== (bool)($input['track_stock'] ?? false) && DB::table('order_items as items')->join('orders', 'orders.id', '=', 'items.order_id')->where('items.business_id', $b)->where('orders.business_id', $b)->where('orders.order_type', 'restaurant')->where('orders.status', 'draft')->whereIn('items.variant_id', $product->variants()->pluck('id'))->whereNotIn('items.kitchen_status', ['draft', 'void'])->exists()) {
             throw ValidationException::withMessages(['track_stock' => t('Bill the food already sent to the kitchen before changing its stock tracking.', 'স্টক ট্র্যাকিং পরিবর্তনের আগে রান্নাঘরে পাঠানো খাবারের বিল সম্পন্ন করুন।')]);
         }
         if ($product && (bool) $product->track_stock !== (bool)($input['track_stock'] ?? false) && $product->variants()->where('stock', '!=', 0)->exists()) {

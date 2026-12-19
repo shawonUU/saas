@@ -25,14 +25,14 @@ class Payments
      * exists use the approval-controlled Customer Collections feature instead. */
     public function payRestaurantOrder(Business $business,Order $order,float $amount,string $method,string $ref='',?string $requestKey=null,?int $configurationMethodId=null): void
     {
-        abort_unless((int)$order->business_id===(int)$business->id && $order->channel==='restaurant',403);
+        abort_unless((int)$order->business_id===(int)$business->id && $order->order_type==='restaurant',403);
         if($order->branch_id===null){$this->payOrder($business,$order,$amount,$method,$ref,$requestKey,$configurationMethodId);return;}
         $actor=Auth::guard('business_admin')->user();
         abort_unless($actor instanceof BusinessUser&&$requestKey,403);
         DB::transaction(function()use($business,$order,$amount,$method,$ref,$requestKey,$configurationMethodId,$actor){
             Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
             app(ApprovalEngine::class)->authorize($business,$actor,Actions::RESTAURANT_BILL,'create');
-            $order=Order::where('business_id',$business->id)->where('channel','restaurant')->lockForUpdate()->findOrFail($order->id);
+            $order=Order::where('business_id',$business->id)->where('order_type','restaurant')->lockForUpdate()->findOrFail($order->id);
             app(SalesLocation::class)->target($business,$actor,'orders',(int)$order->id);
             app(SalesLocation::class)->identity($business,$order);
             abort_unless($order->approval_status==='Approved'&&$order->posting_status==='posted',422,'Only a posted restaurant bill can receive payment.');
@@ -119,7 +119,7 @@ class Payments
             }
             if($order->branch_id!==null&&$order->posting_status==='posted'){
                 $instruction=$requestKey?DB::table('finance_payment_requests')->where('business_id',$business->id)->where('payment_key',$requestKey)->where('kind','customer')->where('document_id',$order->id)->where('branch_id',$order->branch_id)->where('warehouse_id',$order->warehouse_id)->where('approval_status','Approved')->where('posting_status','posting')->whereNull('deleted_at')->lockForUpdate()->first():null;
-                if(!$instruction&&($order->channel!=='restaurant'||$this->restaurantPaymentGrant!==[(int)$business->id,(int)$order->id,$requestKey]))throw ValidationException::withMessages(['approval'=>'Use the branch-aware customer collection document service.']);
+                if(!$instruction&&($order->order_type!=='restaurant'||$this->restaurantPaymentGrant!==[(int)$business->id,(int)$order->id,$requestKey]))throw ValidationException::withMessages(['approval'=>'Use the branch-aware customer collection document service.']);
             }
             if ($amount > round((float) $order->total - (float) $order->paid - (float) $order->credited, 2) + .00001) {
                 throw ValidationException::withMessages(['amount' => t('Amount exceeds order due.', 'পেমেন্ট অর্ডারের বকেয়ার চেয়ে বেশি।')]);

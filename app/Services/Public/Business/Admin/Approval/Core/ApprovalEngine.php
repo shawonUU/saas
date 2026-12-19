@@ -149,7 +149,7 @@ class ApprovalEngine
             if ($decision==='Approved' && $index<count($ids)-1) { $entry->increment('current_step');app(ApprovalHistory::class)->assign($entry,(int)$ids[$index+1]);return; }
             // On failure, both final decision and all stock/ledger changes roll back together.
             $dates=$this->complete($service,$business,$entry->action_key,(int)$entry->subject_id,$actor->id,$decision);
-            $entry->update(['approval_status'=>$decision,'decided_by'=>$actor->id,'decided_at'=>now(),'execution_status'=>$decision==='Approved'?'completed':'not_applicable','executed_at'=>$decision==='Approved'?now():null,'current_assignee_id'=>null,'step_due_at'=>null,'execution_branch_dates'=>$dates?json_encode((object)$dates,JSON_THROW_ON_ERROR):null]);
+            $entry->update(['approval_status'=>$decision,'decided_by'=>$actor->id,'decided_at'=>now(),'execution_status'=>$decision==='Approved'?'completed':'blocked','executed_at'=>$decision==='Approved'?now():null,'current_assignee_id'=>null,'step_due_at'=>null,'execution_branch_dates'=>$dates?json_encode((object)$dates,JSON_THROW_ON_ERROR):null]);
             app(ApprovalHistory::class)->event($entry,(int)$entry->requested_by,strtolower($decision));
         });
     }

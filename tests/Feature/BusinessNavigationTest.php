@@ -138,7 +138,7 @@ class BusinessNavigationTest extends TestCase
         extract($this->setupBusiness());
         $this->get('http://admin.saas.test/access')->assertRedirect('http://admin.saas.test/login');
         $globalAuthority = User::create(['name' => 'HQ', 'email' => 'hq-global@test.local', 'approval_status' => 'Approved']);
-        $authority = AuthorityUser::create(['user_id' => $globalAuthority->id, 'name' => 'HQ', 'email' => 'hq@test.local', 'password' => '123456789', 'approval_status' => 'Approved']);
+        $authority = AuthorityUser::create(['user_id' => $globalAuthority->id, 'name' => 'HQ', 'email' => 'hq@test.local', 'password' => '123456789', 'is_super_admin' => true, 'approval_status' => 'Approved']);
         $this->actingAs($authority->refresh(), 'authority')->get('http://admin.saas.test/access')->assertOk();
         $this->put('http://admin.saas.test/access/category/'.$business->category_id, ['access' => ['module' => [$module->id => '1'], 'menu' => [$menu->id => '1'], 'child' => []]])->assertRedirect();
         $this->assertFalse(app(BusinessNavigation::class)->canView($business, $admin, $child->id));

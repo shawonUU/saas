@@ -16,8 +16,8 @@ class DashboardController extends Controller
             return view('portals.dashboard', ['title' => $business->name.' · Customer', 'user' => $customer, 'subtitle' => t('My customer account', 'আমার কাস্টমার অ্যাকাউন্ট'), 'logoutUrl' => route('business.customer.logout'), 'links' => [[t('Store home', 'স্টোর হোম'), route('business.customer.home')]]]);
         }
         $q = $service->customer($business, $customer->id);
-        $stats = ['orders' => (clone $q)->count(), 'processing' => (clone $q)->where('status', 'confirmed')->whereIn('delivery_status', ['pending', 'packed', 'shipped'])->count(), 'delivered' => (clone $q)->where('delivery_status', 'delivered')->where('status', 'confirmed')->count()];
-        $purchaseStats = ['delivered_total' => (clone $q)->where('status', 'confirmed')->where('delivery_status', 'delivered')->sum('total'), 'return_credit' => (clone $q)->where('status', 'confirmed')->sum('credited')];
+        $stats = ['orders' => (clone $q)->count(), 'processing' => (clone $q)->whereIn('status', ['draft','confirmed'])->whereNotIn('approval_status',['Rejected','Cancelled'])->whereIn('delivery_status', ['pending', 'ready', 'packed', 'shipped', 'failed'])->count(), 'delivered' => (clone $q)->where('delivery_status', 'delivered')->whereIn('status', ['confirmed','returned'])->count()];
+        $purchaseStats = ['delivered_total' => (clone $q)->whereIn('status', ['confirmed','returned'])->where('delivery_status', 'delivered')->sum('total'), 'return_credit' => (clone $q)->whereIn('status', ['confirmed','returned'])->sum('credited')];
         $orders = $q->latest('id')->limit(5)->get();
 
         return view('public.business.public.ecommerce.account.dashboard', compact('customer', 'business', 'stats', 'orders', 'purchaseStats'));

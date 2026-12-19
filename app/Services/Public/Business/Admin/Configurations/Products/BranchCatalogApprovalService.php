@@ -32,7 +32,7 @@ final class BranchCatalogApprovalService
         $this->pricing->branch($b,$branch);
         if(!$v->is_active||!$v->product?->is_active||$v->product?->is_ingredient||$v->product?->deleted_at||(int)$v->product?->business_id!==(int)$b->id)$this->fail('Only active saleable variants can be configured.');
         $primary=(int)$this->branches->ensureDefault($b)->id;
-        $open=DB::table('orders')->where('business_id',$b->id)->whereNull('deleted_at')->whereIn('channel',['admin','pos','restaurant'])->where('status','draft')->where(fn($q)=>$q->where('channel','restaurant')->orWhereNull('approval_status')->orWhereNotIn('approval_status',['Rejected','Cancelled']))->where(function($q)use($branch,$primary){$q->where('branch_id',$branch);if($branch===$primary)$q->orWhereNull('branch_id');})->whereIn('id',DB::table('order_items')->where('business_id',$b->id)->where('variant_id',$v->id)->whereNull('deleted_at')->select('order_id'))->exists();
+        $open=DB::table('orders')->where('business_id',$b->id)->whereNull('deleted_at')->where('channel','admin')->where('status','draft')->where(fn($q)=>$q->where('order_type','restaurant')->orWhereNull('approval_status')->orWhereNotIn('approval_status',['Rejected','Cancelled']))->where(function($q)use($branch,$primary){$q->where('branch_id',$branch);if($branch===$primary)$q->orWhereNull('branch_id');})->whereIn('id',DB::table('order_items')->where('business_id',$b->id)->where('variant_id',$v->id)->whereNull('deleted_at')->select('order_id'))->exists();
         if($open)$this->fail('Finish or cancel affected draft/pending sales before changing local prices or availability.');
     }
     public function submit(Business $b,BusinessUser $actor,int $branch,int $variant,array $input,string $version): object

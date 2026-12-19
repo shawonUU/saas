@@ -449,7 +449,7 @@ class RestaurantLifecycleTest extends TestCase
             ], $values));
             if($foreign)DB::table('restaurant_reservations')->where('id',$fixture->id)->update(['business_id'=>$otherBusiness->id]);
         }
-        Order::create(['business_id' => $otherBusiness->id, 'order_no' => 'OTHER-TABLE-ORDER', 'channel' => 'restaurant', 'status' => 'draft', 'service_type' => 'dine_in', 'dining_table_id' => $available->id, 'subtotal' => 10, 'total' => 10]);
+        Order::create(['business_id' => $otherBusiness->id, 'order_no' => 'OTHER-TABLE-ORDER', 'channel' => 'admin', 'order_type' => 'restaurant', 'status' => 'draft', 'service_type' => 'dine_in', 'dining_table_id' => $available->id, 'subtotal' => 10, 'total' => 10]);
 
         $response = $this->actingAs($owner, 'business_admin')->getJson('http://admin.table-state.saas.test/sales/restaurant-pos/tables');
 
@@ -478,10 +478,10 @@ class RestaurantLifecycleTest extends TestCase
         $food = $this->food($business, 'OLD-CHECK', false, 75, 0);
         $oldOrder = app(RestaurantPosService::class)->save($business, $this->input($food, ['service_type' => 'dine_in', 'dining_table_id' => $occupied->id]));
         for ($index = 0; $index < 101; $index++) {
-            Order::create(['business_id' => $business->id, 'order_no' => 'NEWER-'.$index, 'channel' => 'restaurant', 'status' => 'draft', 'service_type' => 'takeaway', 'subtotal' => 10, 'total' => 10]);
+            Order::create(['business_id' => $business->id, 'order_no' => 'NEWER-'.$index, 'channel' => 'admin', 'order_type' => 'restaurant', 'status' => 'draft', 'service_type' => 'takeaway', 'subtotal' => 10, 'total' => 10]);
         }
-        Order::create(['business_id' => $business->id, 'order_no' => 'CLOSED-UNPAID', 'channel' => 'restaurant', 'status' => 'confirmed', 'service_type' => 'dine_in', 'dining_table_id' => $released->id, 'subtotal' => 100, 'total' => 100, 'paid' => 0, 'restaurant_closed_at' => now()]);
-        Order::create(['business_id' => $business->id, 'order_no' => 'CANCELLED-CHECK', 'channel' => 'restaurant', 'status' => 'cancelled', 'service_type' => 'dine_in', 'dining_table_id' => $cancelled->id, 'subtotal' => 30, 'total' => 30]);
+        Order::create(['business_id' => $business->id, 'order_no' => 'CLOSED-UNPAID', 'channel' => 'admin', 'order_type' => 'restaurant', 'status' => 'confirmed', 'service_type' => 'dine_in', 'dining_table_id' => $released->id, 'subtotal' => 100, 'total' => 100, 'paid' => 0, 'restaurant_closed_at' => now()]);
+        Order::create(['business_id' => $business->id, 'order_no' => 'CANCELLED-CHECK', 'channel' => 'admin', 'order_type' => 'restaurant', 'status' => 'cancelled', 'service_type' => 'dine_in', 'dining_table_id' => $cancelled->id, 'subtotal' => 30, 'total' => 30]);
 
         $response = $this->actingAs($owner, 'business_admin')->getJson('http://admin.busy-tables.saas.test/sales/restaurant-pos/tables');
 
@@ -554,7 +554,7 @@ class RestaurantLifecycleTest extends TestCase
     private function tenant(string $domain, bool $navigation = false): array
     {
         $owner = User::create(['name' => 'Owner', 'email' => $domain.'@test.local', 'approval_status' => 'Approved']);
-        $category = BusinessCategory::create(['name' => 'Restaurant', 'slug' => 'restaurant-'.$domain, 'approval_status' => 'Approved']);
+        $category = BusinessCategory::firstOrCreate(['slug' => 'restaurant'], ['name' => 'Restaurant', 'approval_status' => 'Approved']);
         $business = Business::create(['owner_id' => $owner->id, 'category_id' => $category->id, 'name' => $domain, 'domain' => $domain, 'approval_status' => 'Approved']);
         $role = BusinessRole::create(['business_id' => $business->id, 'name' => 'Owner', 'is_owner' => true, 'approval_status' => 'Approved']);
         $admin = BusinessUser::create(['user_id' => $owner->id, 'business_id' => $business->id, 'role_id' => $role->id, 'name' => 'Owner', 'email' => $owner->email, 'password' => 'secret-secret', 'approval_status' => 'Approved']);
@@ -567,12 +567,12 @@ class RestaurantLifecycleTest extends TestCase
             $kitchen = Menu::create(['module_id' => $restaurant->id, 'name' => 'Kitchen display', 'slug' => 'kitchen-display', 'approval_status' => 'Approved']);
             $ticket = ChildMenu::create(['menu_id' => $kitchen->id, 'name' => 'Kitchen tickets', 'slug' => 'kitchen-tickets', 'approval_status' => 'Approved']);
             foreach ([$module, $restaurant] as $entry) {
-                BusinessCategoryModule::create(['business_category_id' => $category->id, 'module_id' => $entry->id, 'approval_status' => 'Approved']);
+                BusinessCategoryModule::firstOrCreate(['business_category_id' => $category->id, 'module_id' => $entry->id], ['approval_status' => 'Approved']);
             }
             foreach ([$menu, $kitchen] as $entry) {
-                BusinessCategoryMenu::create(['business_category_id' => $category->id, 'menu_id' => $entry->id, 'approval_status' => 'Approved']);
+                BusinessCategoryMenu::firstOrCreate(['business_category_id' => $category->id, 'menu_id' => $entry->id], ['approval_status' => 'Approved']);
             }
-            BusinessCategoryChildMenu::create(['business_category_id' => $category->id, 'child_menu_id' => $ticket->id, 'approval_status' => 'Approved']);
+            BusinessCategoryChildMenu::firstOrCreate(['business_category_id' => $category->id, 'child_menu_id' => $ticket->id], ['approval_status' => 'Approved']);
             app(BusinessSubscriptionService::class)->activateBasic($business);
         }
 

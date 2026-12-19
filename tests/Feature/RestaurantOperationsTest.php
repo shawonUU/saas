@@ -321,7 +321,7 @@ class RestaurantOperationsTest extends TestCase
     private function tenant(string $domain, bool $owner = true): array
     {
         $global = User::create(['name' => 'Owner', 'email' => $domain.'@test.local', 'approval_status' => 'Approved']);
-        $category = BusinessCategory::create(['slug' => $domain, 'name' => 'Restaurant', 'is_active' => true, 'approval_status' => 'Approved']);
+        $category = BusinessCategory::firstOrCreate(['slug' => 'restaurant'], ['name' => 'Restaurant', 'is_active' => true, 'approval_status' => 'Approved']);
         $business = Business::create(['owner_id' => $global->id, 'category_id' => $category->id,
             'name' => $domain, 'domain' => $domain, 'is_active' => true, 'approval_status' => 'Approved']);
         $role = BusinessRole::create(['business_id' => $business->id, 'name' => $owner ? 'Owner' : 'Staff',
@@ -384,7 +384,7 @@ class RestaurantOperationsTest extends TestCase
     private function order(Business $business, array $attributes = []): Order
     {
         return Order::create(array_replace(['business_id' => $business->id, 'order_no' => 'REST-'.Str::random(10),
-            'channel' => 'restaurant', 'status' => 'confirmed', 'subtotal' => 100, 'total' => 100], $attributes));
+            'channel' => 'admin', 'order_type' => 'restaurant', 'status' => 'confirmed', 'subtotal' => 100, 'total' => 100], $attributes));
     }
 
     private function bill(Business $business, Variant $variant, float $quantity): Order

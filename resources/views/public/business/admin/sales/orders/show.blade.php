@@ -1,378 +1,50 @@
-
 @extends('public.business.admin.layout')
-
 @section('content')
-
 <div class="ret-page">
-
-    @include('public.business.admin.retail._styles')
-    @include('public.business.admin.sidebar')
-
-    <div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div>
-
-    <main class="workspace-content">
-
-        {{-- Page Header --}}
-        <div class="ret-title">
-            <div>
-                <button
-                    type="button"
-                    class="ret-btn alt ret-mobile-nav"
-                    data-ws-sidebar-toggle
-                >
-                    ☰
-                </button>
-
-                <h1>{{ t('Order Details', 'অর্ডারের বিস্তারিত') }}</h1>
-
-                <p>{{ t('Business workspace', 'বিজনেস ওয়ার্কস্পেস') }}</p>
-            </div>
-
-            <div class="ret-actions">
-                <a
-                    href="{{ route('business.admin.dashboard') }}"
-                    class="ret-btn alt"
-                >
-                    {{ t('Dashboard', 'ড্যাশবোর্ড') }}
-                </a>
-            </div>
-        </div>
-
-        {{-- Flash Messages --}}
-        @if (session('success'))
-            <div class="ret-toast">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="ret-error">
-                {{ $errors->first() }}
-            </div>
-        @endif
-
-        {{-- Order Selection --}}
-        @if (!$order)
-
-            <div class="ret-card">
-
-                <label>
-                    {{ t('Select Order', 'অর্ডার নির্বাচন করুন') }}
-                </label>
-
-                <div class="ret-table-wrap">
-                    <table class="ret-table">
-                        <thead>
-                            <tr>
-                                <th>{{ t('Order', 'অর্ডার') }}</th>
-                                <th>{{ t('Date', 'তারিখ') }}</th>
-                                <th>{{ t('Amount', 'টাকা') }}</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @forelse ($orders as $o)
-                                <tr
-                                    data-audit-table="orders"
-                                    data-audit-id="{{ $o->id }}"
-                                >
-                                    <td>
-                                        <a href="{{ route('business.admin.sales.orders.show', ['order' => $o->id]) }}">
-                                            {{ $o->order_no }}
-                                        </a>
-                                    </td>
-
-                                    <td>{{ $o->created_at }}</td>
-
-                                    <td>{{ $o->total }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="3">
-                                        {{ t('No orders found', 'কোনো অর্ডার পাওয়া যায়নি') }}
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-            </div>
-
-        @else
-
-            @php
-                $isPosted = $order->posting_status === 'posted';
-
-                $hasPendingCancellation = $cancellations->contains(
-                    'approval_status',
-                    'Pending'
-                );
-
-                $canCancelOrder =
-                    !$hasPendingCancellation
-                    && $order->channel !== 'restaurant'
-                    && $order->status === 'confirmed'
-                    && (float) $order->paid === 0.0
-                    && (float) $order->credited === 0.0
-                    && in_array(
-                        $order->delivery_status,
-                        ['pending', 'packed'],
-                        true
-                    );
-
-                $canViewPosReceipt =
-                    $order->channel === 'pos'
-                    && $isPosted
-                    && $order->status === 'confirmed';
-
-                $dueAmount = max(
-                    0,
-                    (float) $order->total
-                    - (float) $order->paid
-                    - (float) $order->credited
-                );
-
-                $showDueAmount =
-                    !$order->approval_input || $isPosted;
-            @endphp
-
-            {{-- Order Details --}}
-            <div class="ret-card">
-
-                <div class="ret-grid">
-
-                    {{-- Order Information --}}
-                    <div>
-                        <strong>{{ $order->order_no }}</strong>
-
-                        <p>
-                            {{ t('Location', 'লোকেশন') }}:
-
-                            @if ($orderBranch)
-                                {{ $orderBranch }}
-
-                                @if ($orderWarehouse)
-                                    · {{ $orderWarehouse }}
-                                @endif
-                            @else
-                                {{ t('Legacy / unallocated', 'পুরোনো / অনির্ধারিত') }}
-                            @endif
-                        </p>
-
-                        <p>
-                            {{ t('Channel', 'চ্যানেল') }}:
-                            {{ $order->channel }}
-                        </p>
-
-                        <p>
-                            {{ t('Status', 'অবস্থা') }}:
-                            {{ $order->status }}
-                        </p>
-
-                        @if ($order->approval_input)
-
-                            <p>
-                                {{ t('Approval', 'অনুমোদন') }}:
-                                {{ $order->approval_status }}
-
-                                ·
-
-                                {{ t('Posting', 'পোস্টিং') }}:
-                                {{ $order->posting_status }}
-                            </p>
-
-                            @unless ($isPosted)
-                                <p>
-                                    {{ t(
-                                        'Not posted. Do not collect payment or deliver goods.',
-                                        'পোস্ট হয়নি। পেমেন্ট গ্রহণ বা পণ্য হস্তান্তর করবেন না।'
-                                    ) }}
-                                </p>
-                            @endunless
-
-                        @endif
-                    </div>
-
-                    {{-- Customer Information --}}
-                    <div>
-                        <strong>
-                            {{ $order->customer_name }}
-                        </strong>
-
-                        <p>{{ $order->customer_phone }}</p>
-                        <p>{{ $order->customer_address }}</p>
-                    </div>
-
-                    {{-- Payment Information --}}
-                    <div>
-                        <strong>
-                            {{ t('Amount', 'পরিমাণ') }}:
-                            {{ $order->total }}
-                        </strong>
-
-                        <p>
-                            {{ t('Paid', 'পরিশোধ') }}:
-                            {{ $order->paid }}
-                        </p>
-
-                        <p>
-                            {{ t('Due', 'বকেয়া') }}:
-
-                            @if ($showDueAmount)
-                                {{ number_format($dueAmount, 2) }}
-                            @else
-                                —
-                            @endif
-                        </p>
-                    </div>
-
-                </div>
-
-                {{-- Order Items --}}
-                <div class="ret-table-wrap">
-                    <table class="ret-table">
-
-                        <thead>
-                            <tr>
-                                <th>SKU</th>
-                                <th>{{ t('Item', 'পণ্য') }}</th>
-                                <th>{{ t('Quantity', 'পরিমাণ') }}</th>
-                                <th>{{ t('Price', 'মূল্য') }}</th>
-                                <th>{{ t('Returned', 'রিটার্ন') }}</th>
-                                <th>{{ t('Amount', 'টাকা') }}</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @forelse ($order->items as $item)
-
-                                <tr>
-                                    <td>
-                                        {{ $item->variant?->sku }}
-                                    </td>
-
-                                    <td>
-                                        {{ $item->name }}
-                                    </td>
-
-                                    <td>
-                                        {{ $item->quantity }}
-                                    </td>
-
-                                    <td>
-                                        {{ $item->price }}
-                                    </td>
-
-                                    <td>
-                                        {{ $item->returned_quantity }}
-                                    </td>
-
-                                    <td>
-                                        {{ $item->line_total }}
-                                    </td>
-                                </tr>
-
-                            @empty
-
-                                <tr>
-                                    <td colspan="6">
-                                        {{ t('No items found', 'কোনো পণ্য পাওয়া যায়নি') }}
-                                    </td>
-                                </tr>
-
-                            @endforelse
-                        </tbody>
-
-                    </table>
-                </div>
-
-                {{-- Cancel Order --}}
-                @if ($canCancelOrder)
-
-                    <form
-                        method="POST"
-                        action="{{ route('business.admin.sales.orders.cancel', ['order' => $order->id]) }}"
-                        onsubmit="return confirm('Submit cancellation? Stock and accounts reverse only after required approval. Continue?')"
-                    >
-
-                        @csrf
-
-                        <input
-                            type="hidden"
-                            name="branch_context_id"
-                            value="{{ request()->attributes->get('current_branch')?->id }}"
-                        >
-
-                        <input
-                            type="hidden"
-                            name="request_key"
-                            value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}"
-                        >
-
-                        <button
-                            type="submit"
-                            class="ret-btn danger"
-                        >
-                            {{ t('Cancel Unpaid Order', 'অপরিশোধিত অর্ডার বাতিল') }}
-                        </button>
-
-                    </form>
-
-                @endif
-
-                {{-- Cancellation Requests --}}
-                @foreach ($cancellations as $instruction)
-
-                    <p>
-                        {{ t('Cancellation request', 'বাতিল আবেদন') }}
-
-                        #{{ $instruction->id }}:
-
-                        {{ $instruction->approval_status }}
-
-                        ·
-
-                        {{ $instruction->posting_status }}
-                    </p>
-
-                @endforeach
-
-                {{-- POS Receipt --}}
-                @if ($canViewPosReceipt)
-
-                    <p>
-                        <a
-                            class="ret-btn alt"
-                            href="{{ route('business.admin.sales.retail-pos.receipt', ['order' => $order->id]) }}"
-                        >
-                            {{ t('View POS receipt', 'পস রসিদ দেখুন') }}
-                        </a>
-                    </p>
-
-                @endif
-
-                <hr class="ret-divider">
-
-                {{-- Order Summary --}}
-                <p>
-                    Subtotal: {{ $order->subtotal }}
-                    |
-                    Discount: {{ $order->discount }}
-                    |
-                    Delivery: {{ $order->shipping }}
-                    |
-                    Tax: {{ $order->tax }}
-                    |
-                    Total: {{ $order->total }}
-                </p>
-
-            </div>
-
-        @endif
-
-    </main>
-
-</div>
-
+@include('public.business.admin.retail._styles')
+@include('public.business.admin.sales.orders.partials.styles')
+@include('public.business.admin.sidebar')<div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div>
+<main class="workspace-content">
+ <div class="ret-title"><div><button type="button" class="ret-btn alt ret-mobile-nav" data-ws-sidebar-toggle aria-label="{{ t('Open menu','মেনু খুলুন') }}">☰</button><h1>{{ $order?->order_no??t('Order Details','অর্ডারের বিস্তারিত') }}</h1><p>{{ $order?->created_at?->format('d M Y · h:i A')??t('Select an order to continue.','একটি অর্ডার নির্বাচন করুন।') }}</p></div>@if($order)<span class="order-chip {{ $order->channel==='online'?'blue':'' }}">{{ $order->channel==='online'?t('Online','অনলাইন'):t('Admin','অ্যাডমিন') }}</span>@endif</div>
+ @include('public.business.admin.sales.orders.partials.navigation')
+ @if($errors->any())<div class="ret-error" role="alert">{{ $errors->first() }}</div>@endif
+ @if(!$order)
+  <section class="ret-card"><div class="ret-table-wrap"><table class="ret-table"><thead><tr><th>{{ t('Order','অর্ডার') }}</th><th>{{ t('Customer','গ্রাহক') }}</th><th>{{ t('Amount','টাকা') }}</th></tr></thead><tbody>@forelse($orders as $item)<tr><td><a href="{{ route('business.admin.sales.orders.show',['order'=>$item->id]) }}">{{ $item->order_no }}</a></td><td>{{ $item->customer_name }}</td><td>{{ number_format((float)$item->total,2) }}</td></tr>@empty<tr><td colspan="3" class="order-empty">{{ t('No orders found.','কোনো অর্ডার পাওয়া যায়নি।') }}</td></tr>@endforelse</tbody></table></div></section>
+ @else
+  @php
+   $posted=$order->posting_status==='posted'||($order->posting_status===null&&$order->approval_input===null&&in_array($order->status,['confirmed','returned','cancelled'],true));
+   $deliveryOrder=$order->service_type==='delivery'||($order->channel==='online'&&!$order->service_type);
+   $kitchenState=\App\Services\Public\Business\Admin\Sales\Orders\OrderWorkspace::kitchenLabel($kitchenByOrder[$order->id]??[]);
+   $kitchenLabels=['not_sent'=>t('Not sent','পাঠানো হয়নি'),'queued'=>t('Queued','অপেক্ষমাণ'),'preparing'=>t('Preparing','প্রস্তুত হচ্ছে'),'ready'=>t('Ready','প্রস্তুত'),'served'=>t('Handed over','হস্তান্তর হয়েছে'),'mixed'=>t('Partly prepared','আংশিক প্রস্তুত')];
+   $statusLabels=['draft'=>t('Awaiting confirmation','নিশ্চিত হওয়ার অপেক্ষায়'),'confirmed'=>t('Confirmed','নিশ্চিত'),'cancelled'=>t('Cancelled','বাতিল'),'returned'=>t('Returned','রিটার্ন')];
+   $serviceLabels=['counter'=>t('Counter','কাউন্টার'),'takeaway'=>t('Pickup / takeaway','পিকআপ / টেকঅ্যাওয়ে'),'delivery'=>t('Delivery','ডেলিভারি'),'dine_in'=>t('Dine-in','ডাইন-ইন')];
+   $due=$order->status==='cancelled'?0:max(0,round((float)$order->total-(float)$order->paid-(float)$order->credited,2));
+   $shipment=$shipments[$order->id]??null;
+  @endphp
+  <section class="ret-card" data-audit-table="orders" data-audit-id="{{ $order->id }}">
+   <div class="order-card-head"><div class="order-stack"><span class="order-chip {{ in_array($order->status,['cancelled','returned'],true)?'bad':($posted?'good':'wait') }}">{{ $statusLabels[$order->status]??t('In progress','চলমান') }}</span>@include('portals.partials.approval-status',['approvalRecord'=>$order])</div>@include('public.business.admin.sales.orders.partials.actions',['detailPage'=>true])</div>
+   <div class="order-meta"><div><label>{{ t('Fulfillment','সরবরাহের ধরন') }}</label><strong>{{ $serviceLabels[$order->service_type]??($deliveryOrder?$serviceLabels['delivery']:$serviceLabels['counter']) }}</strong></div><div><label>{{ t('Kitchen','কিচেন') }}</label><strong>{{ $kitchenLabels[$kitchenState] }}</strong></div><div><label>{{ t('Location','লোকেশন') }}</label><strong>{{ $orderBranch?:t('Legacy location','পুরোনো লোকেশন') }}</strong>@if($orderWarehouse)<span class="order-muted">{{ $orderWarehouse }}</span>@endif</div></div>
+   @if(!$posted&&$order->status==='draft')<p class="order-note warning">{{ t('This order has not been posted. Complete the required approval before taking payment or delivering goods.','অর্ডারটি এখনও পোস্ট হয়নি। পেমেন্ট গ্রহণ বা পণ্য ডেলিভারির আগে প্রয়োজনীয় অনুমোদন সম্পন্ন করুন।') }}</p>
+   @elseif($order->status==='confirmed'&&$deliveryOrder&&$order->delivery_status==='pending')<p class="order-note">{{ $canKitchen?t('Send KOT if the order needs kitchen preparation. When every item is ready, choose Ready for Delivery to hand it over to Delivery & Logistics.','কিচেনে প্রস্তুত করতে হলে KOT পাঠান। সব পণ্য প্রস্তুত হলে ডেলিভারির জন্য প্রস্তুত বাটন চাপুন; অর্ডার ডেলিভারি ও লজিস্টিকসে যাবে।'):t('When the order is ready, choose Ready for Delivery to hand it over to Delivery & Logistics.','অর্ডার প্রস্তুত হলে ডেলিভারির জন্য প্রস্তুত বাটন চাপুন; অর্ডার ডেলিভারি ও লজিস্টিকসে যাবে।') }}</p>@endif
+   @if($deliveryOrder)<div class="order-flow" aria-label="{{ t('Delivery progress','ডেলিভারির অগ্রগতি') }}">@foreach(['ready'=>t('Ready to pack','প্যাকিংয়ের জন্য প্রস্তুত'),'packed'=>t('Packed','প্যাকিং সম্পন্ন'),'shipped'=>t('Out for delivery','ডেলিভারির পথে'),'delivered'=>t('Delivered','পৌঁছেছে')] as $step=>$label)@php $position=array_search($order->delivery_status,['pending','ready','packed','shipped','delivered'],true);$stepPosition=array_search($step,['pending','ready','packed','shipped','delivered'],true); @endphp<span class="{{ $position!==false&&$position>=$stepPosition?'done':'' }}">{{ $label }}</span>@endforeach</div>@endif
+  </section>
+  <div class="order-detail-grid"><div>
+   <section class="ret-card"><h2>{{ t('Order items','অর্ডারের পণ্য') }}</h2><div class="ret-table-wrap"><table class="ret-table order-table"><thead><tr><th>{{ t('Product','পণ্য') }}</th><th>{{ t('Quantity','পরিমাণ') }}</th><th>{{ t('Unit price','একক মূল্য') }}</th><th>{{ t('Returned','রিটার্ন') }}</th><th>{{ t('Amount','টাকা') }}</th></tr></thead><tbody>@foreach($order->items as $item)<tr><td><strong>{{ $item->name }}</strong><span class="order-muted">{{ $item->variant?->sku }}</span>@if(in_array($item->kitchen_status,['queued','preparing','ready','served'],true))<span class="order-muted">{{ $kitchenLabels[$item->kitchen_status] }}</span>@endif</td><td>{{ rtrim(rtrim(number_format((float)$item->quantity,3,'.',''),'0'),'.') }}</td><td>{{ number_format((float)$item->price,2) }}</td><td>{{ rtrim(rtrim(number_format((float)$item->returned_quantity,3,'.',''),'0'),'.') }}</td><td>{{ number_format((float)$item->line_total,2) }}</td></tr>@endforeach</tbody></table></div></section>
+   <section class="ret-card"><h2>{{ t('Customer','গ্রাহক') }}</h2><strong>{{ $order->customer_name?:t('Walk-in customer','সাধারণ ক্রেতা') }}</strong>@if($order->customer_phone)<p>{{ $order->customer_phone }}</p>@endif @if($order->customer_address)<p style="white-space:pre-line">{{ $order->customer_address }}</p>@endif @if($order->customer_email)<span class="order-muted">{{ $order->customer_email }}</span>@endif</section>
+   @if($deliveryOrder)<section class="ret-card"><div class="order-card-head"><h2>{{ t('Delivery','ডেলিভারি') }}</h2><span class="order-chip {{ $order->delivery_status==='delivered'?'good':(in_array($order->delivery_status,['failed','returned'],true)?'bad':'wait') }}">{{ $deliveryLabels[$order->delivery_status]??'—' }}</span></div><dl class="order-info-list">
+    @if($order->delivery_method)<div class="order-info-row"><dt>{{ t('Delivery method','ডেলিভারির পদ্ধতি') }}</dt><dd>{{ $order->delivery_method==='own_rider'?t('Own rider','নিজস্ব রাইডার'):t('Courier','কুরিয়ার') }}</dd></div>@endif
+    @if($order->rider_name)<div class="order-info-row"><dt>{{ t('Rider','রাইডার') }}</dt><dd>{{ $order->rider_name }} · {{ $order->rider_phone }}</dd></div>@endif
+    @if($order->courier_name)<div class="order-info-row"><dt>{{ t('Courier','কুরিয়ার') }}</dt><dd>{{ $order->courier_name }}</dd></div>@endif
+    @if($order->tracking_number||$shipment?->consignment_id)<div class="order-info-row"><dt>{{ t('Tracking number','ট্র্যাকিং নম্বর') }}</dt><dd>{{ $order->tracking_number?:$shipment?->consignment_id }}</dd></div>@endif
+    @foreach(['delivery_ready_at'=>t('Ready at','প্রস্তুত হওয়ার সময়'),'dispatched_at'=>t('Dispatched at','পাঠানোর সময়'),'delivered_at'=>t('Delivered at','পৌঁছানোর সময়')] as $field=>$label)@if($order->{$field})<div class="order-info-row"><dt>{{ $label }}</dt><dd>{{ $order->{$field}->format('d M Y · h:i A') }}</dd></div>@endif @endforeach
+   </dl>@if($order->delivery_failure_reason)<p class="order-note warning">{{ $order->delivery_failure_reason }}</p>@endif @if($order->delivery_instructions)<p class="order-note">{{ $order->delivery_instructions }}</p>@endif</section>@endif
+   @if($canCancelOrder)<details class="ret-card"><summary style="cursor:pointer">{{ t('Cancel this unpaid order','অপরিশোধিত অর্ডারটি বাতিল করুন') }}</summary><form method="POST" data-order-submit action="{{ route('business.admin.sales.orders.cancel',['order'=>$order->id]) }}" data-confirm="{{ t('Submit cancellation? Stock and accounts are reversed after any required approval.','বাতিলের আবেদন জমা দেবেন? প্রয়োজনীয় অনুমোদনের পরে স্টক ও হিসাব ফেরত হবে।') }}" onsubmit="return confirm(this.dataset.confirm)">@csrf<input type="hidden" name="branch_context_id" value="{{ request()->attributes->get('current_branch')?->id }}"><input type="hidden" name="request_key" value="{{ old('request_key',(string)\Illuminate\Support\Str::uuid()) }}"><div class="ret-field" style="margin-top:16px"><label for="order-cancel-reason">{{ t('Reason','কারণ') }} *</label><textarea class="ret-input" id="order-cancel-reason" name="reason" rows="2" maxlength="255" required>{{ old('reason') }}</textarea></div><button class="ret-btn danger" type="submit">{{ t('Submit cancellation','বাতিলের আবেদন') }}</button></form></details>@endif
+   @if($cancellations->isNotEmpty())<section class="ret-card"><h2>{{ t('Cancellation history','বাতিলের ইতিহাস') }}</h2>@foreach($cancellations as $instruction)<p>#{{ $instruction->id }} · @include('portals.partials.approval-status',['approvalRecord'=>$instruction]) <span class="order-muted">{{ $instruction->reason }}</span></p>@endforeach</section>@endif
+  </div><aside><section class="ret-card"><h2>{{ t('Order summary','অর্ডারের হিসাব') }}</h2><dl class="order-info-list">
+   @foreach(['subtotal'=>t('Subtotal','উপমোট'),'discount'=>t('Discount','ছাড়'),'shipping'=>t('Delivery charge','ডেলিভারি চার্জ'),'tax'=>t('Tax','কর')] as $field=>$label)<div class="order-info-row"><dt>{{ $label }}</dt><dd>{{ number_format((float)$order->{$field},2) }}</dd></div>@endforeach
+   <hr class="ret-divider"><div class="order-info-row"><dt>{{ t('Total','মোট') }}</dt><dd class="order-total">{{ number_format((float)$order->total,2) }}</dd></div><div class="order-info-row"><dt>{{ t('Paid','পরিশোধিত') }}</dt><dd>{{ number_format((float)$order->paid,2) }}</dd></div>@if($order->credited>0)<div class="order-info-row"><dt>{{ t('Return credit','রিটার্ন সমন্বয়') }}</dt><dd>{{ number_format((float)$order->credited,2) }}</dd></div>@endif<div class="order-info-row"><dt>{{ t('Outstanding','বকেয়া') }}</dt><dd>{{ $posted?number_format($due,2):'—' }}</dd></div>
+  </dl></section></aside></div>
+ @endif
+</main></div>
+@include('public.business.admin.sales.orders.partials.scripts')
 @endsection

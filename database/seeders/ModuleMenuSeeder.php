@@ -41,7 +41,9 @@ class ModuleMenuSeeder extends Seeder
                 ['kitchen-stations','Kitchen Stations','কিচেন স্টেশন','chef-hat',[]],
             ]],
             ['sales','Sales','বিক্রয়','shopping-cart',[
-                ['orders','Orders','অর্ডার','receipt',[]],
+                ['create-order','Create Order','অর্ডার তৈরি','file-plus',[]],
+                ['orders','All Orders','সকল অর্ডার','receipt',[]],
+                ['online-orders','Online Orders','অনলাইন অর্ডার','shopping-basket',[]],
                 ['retail-pos','POS','পস','pos',[]],
                 ['restaurant-pos','POS','পস','pos',[]],
                 ['returns','Sales Returns','বিক্রয় রিটার্ন','undo-2',[]],
@@ -51,6 +53,7 @@ class ModuleMenuSeeder extends Seeder
             ]],
             ['inventory','Inventory','ইনভেন্টরি','package',[
                 ['stock-in','Stock In','স্টক ইন','warehouse',[]],
+                ['po-receive','PO Receive','পিও গ্রহণ','package-check',[]],
                 ['stock','Stock','স্টক','warehouse',[[ 'stock-report','Stock Report','স্টক রিপোর্ট',null],['stock-ledger','Stock Ledger','স্টক লেজার',null],['low-stock','Low Stock','কম স্টক',null]]],
                 ['movements','Stock Movements','স্টক মুভমেন্ট','arrow-left-right',[[ 'stock-transfer','Stock Transfer','স্টক ট্রান্সফার',null],['stock-adjustment','Stock Adjustment','স্টক সমন্বয়',null],['stock-count','Stock Count','স্টক গণনা',null],['ingredient-consumption','Ingredient Consumption','উপকরণ ব্যবহার',null],['wastage','Wastage','অপচয়',null]]],
             ]],
@@ -75,31 +78,17 @@ class ModuleMenuSeeder extends Seeder
                 ['online-marketing','Marketing','মার্কেটিং','megaphone',[[ 'campaigns','Campaigns','ক্যাম্পেইন',null],['abandoned-carts','Abandoned Carts','অসম্পূর্ণ কার্ট',null]]]
             ]],
             ['logistics','Delivery & Logistics','ডেলিভারি ও লজিস্টিকস','truck',[
-                ['delivery','Delivery Management','ডেলিভারি ব্যবস্থাপনা','package',[
-                    ['delivery-list','Delivery List','ডেলিভারি তালিকা',null],
-                    ['ready-to-ship','Ready to Ship','ডেলিভারির জন্য প্রস্তুত',null],
-                    ['delivery-tracking','Delivery Tracking','ডেলিভারি ট্র্যাকিং',null],
-                    ['returned-delivery','Returned Delivery','ফেরত ডেলিভারি',null]
+                ['delivery','Deliveries','ডেলিভারি','package',[
+                    ['delivery-list','Delivery Workspace','ডেলিভারি ওয়ার্কস্পেস',null]
                 ]],
-                ['courier','Courier Management','কুরিয়ার ব্যবস্থাপনা','truck',[
-                    ['courier-partners','Courier Partners','কুরিয়ার পার্টনার',null],
-                    ['courier-booking','Courier Booking','কুরিয়ার বুকিং',null]
+                ['courier','Courier','কুরিয়ার','truck',[
+                    ['courier-booking','Courier Bookings','কুরিয়ার বুকিং',null]
                 ]],
                 ['cod','Cash on Delivery','ক্যাশ অন ডেলিভারি','banknote',[
-                    ['cod-collection','COD Collection','COD সংগ্রহ',null],
-                    ['cod-settlement','COD Settlement','COD সেটেলমেন্ট',null]
-                ]],
-                ['settings','Delivery Settings','ডেলিভারি সেটিংস','settings',[
-                    ['delivery-methods','Delivery Methods','ডেলিভারি পদ্ধতি',null],
-                    ['delivery-zones','Delivery Zones','ডেলিভারি এলাকা',null],
-                    ['delivery-charges','Delivery Charges','ডেলিভারি চার্জ',null],
-                    ['courier-integration','Courier Integration','কুরিয়ার ইন্টিগ্রেশন',null]
+                    ['cod-collection','COD Collections','COD আদায়',null]
                 ]],
                 ['reports','Reports','রিপোর্ট','chart-no-axes-combined',[
-                    ['delivery-report','Delivery Report','ডেলিভারি রিপোর্ট',null],
-                    ['courier-report','Courier Report','কুরিয়ার রিপোর্ট',null],
-                    ['cod-report','COD Report','COD রিপোর্ট',null],
-                    ['return-report','Return Report','রিটার্ন রিপোর্ট',null]
+                    ['delivery-report','Delivery Report','ডেলিভারি রিপোর্ট',null]
                 ]]
             ]],
             ['restaurant','Restaurant Operations','রেস্টুরেন্ট পরিচালনা','utensils',[
@@ -136,7 +125,7 @@ class ModuleMenuSeeder extends Seeder
                 ['access-control','Access Control','অ্যাক্সেস কন্ট্রোল','lock-keyhole',[]]
             ]],
             ['settings','Settings','সেটিংস','settings',[
-                ['navigation-management','Navigation Management','নেভিগেশন ব্যবস্থাপনা','network',[]],
+                ['subscription','Subscription','সাবস্ক্রিপশন','credit-card',[]],                ['navigation-management','Navigation Management','নেভিগেশন ব্যবস্থাপনা','network',[]],
                 ['business','Business','বিজনেস','store',[[ 'general-settings','General Settings','সাধারণ সেটিংস',null],['branding','Branding','ব্র্যান্ডিং',null], ['business-date','Business Date','বিজনেস তারিখ',null]]],
                 ['ecommerce','E-commerce','ই-কমার্স','store',[[ 'general-settings','General Settings','সাধারণ সেটিংস',null]]],
                 ['team','Team & Permissions','টিম ও পারমিশন','shield-check',[[ 'user-permissions','Users & Permissions','ইউজার ও পারমিশন',null],['user-list','User List','ইউজার তালিকা',null]]],
@@ -158,26 +147,26 @@ class ModuleMenuSeeder extends Seeder
             ],
             'approval'=>['approval-workflows'=>'*', 'pending-approvals'=>'*'],
             'authorization'=>['users'=>'*','roles'=>'*','permissions'=>'*','access-control'=>'*'],
-            'settings'=>['navigation-management'=>'*','business'=>'*', 'ecommerce'=>'*', 'team'=>'*','locations'=>'*','taxes'=>'*','integrations'=>'*','notifications'=>'*','audit'=>'*'],
+            'settings'=>['subscription'=>[],'navigation-management'=>'*','business'=>'*', 'ecommerce'=>'*', 'team'=>'*','locations'=>'*','taxes'=>'*','integrations'=>'*','notifications'=>'*','audit'=>'*'],
         ];
         $profiles=[
             'retail'=>[
-                'sales'=>['orders'=>[],'retail-pos'=>'*','returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
-                'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
-                'inventory'=>['stock-in'=>[],'stock'=>'*','movements'=>['stock-transfer','stock-adjustment','stock-count']],
+                'sales'=>['create-order'=>[],'orders'=>[],'online-orders'=>[],'retail-pos'=>'*','returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
+                'logistics'=>['delivery'=>['delivery-list'],'courier'=>['courier-booking'],'cod'=>['cod-collection'],'reports'=>['delivery-report']],
+                'inventory'=>['stock-in'=>[],'po-receive'=>[],'stock'=>'*','movements'=>['stock-transfer','stock-adjustment','stock-count']],
                 'purchase'=>['purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
                 'finance'=>['chart-of-accounts'=>'*','ledger'=>'*','receivables'=>'*','payables'=>'*','banking'=>'*','expenses'=>'*','financial-reports'=>'*'],
                 'ecommerce'=>['storefront'=>'*','online-orders'=>'*','online-marketing'=>'*'],
             ],
             'restaurant'=>[
                 'configurations'=>['ingredients'=>[],'recipes'=>[],'modifiers'=>[],'dining-areas'=>[],'tables'=>[],'kitchen-stations'=>[]],
-                'sales'=>['orders'=>[],'restaurant-pos'=>'*','returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
+                'sales'=>['create-order'=>[],'orders'=>[],'online-orders'=>[],'restaurant-pos'=>'*','returns'=>[],'discounts'=>'*','reports'=>'*', 'settings'=>'*'],
                 'restaurant'=>['dining'=>'*','kitchen-display'=>'*','production'=>[],'reports'=>'*'],
-                'inventory'=>['stock-in'=>[],'stock'=>'*','movements'=>'*'],
+                'inventory'=>['stock-in'=>[],'po-receive'=>[],'stock'=>'*','movements'=>'*'],
                 'purchase'=>['requisitions'=>[],'purchase-orders'=>[],'receiving'=>[],'purchase-returns'=>[]],
                 'finance'=>['chart-of-accounts'=>'*','ledger'=>'*','receivables'=>'*','payables'=>'*','banking'=>'*','expenses'=>'*','financial-reports'=>'*'],
                 'ecommerce'=>['storefront'=>'*','online-orders'=>'*','online-marketing'=>'*'],
-                'logistics'=>['delivery'=>'*','courier'=>'*','cod'=>'*','settings'=>'*','reports'=>'*'],
+                'logistics'=>['delivery'=>['delivery-list'],'courier'=>['courier-booking'],'cod'=>['cod-collection'],'reports'=>['delivery-report']],
             ],
         ];
 
@@ -274,6 +263,7 @@ class ModuleMenuSeeder extends Seeder
                 foreach(array_unique($childIds) as $childId)BusinessCategoryChildMenu::withTrashed()->updateOrCreate(['business_category_id'=>$id,'child_menu_id'=>$childId],['deleted_at'=>null,'approval_status'=>'Approved','is_active'=>true]);
             }
         });
+        $this->call(SalesDeliveryNavigationSeeder::class);
     }
 }
 

@@ -37,7 +37,7 @@ final class RestaurantBranch
     public function orders($query,Business $business,int $branchId,bool $includeLegacy=true)
     {
         $primary=(int)$this->access->ensureDefault($business)->id;
-        return $query->where('business_id',$business->id)->where('channel','restaurant')
+        return $query->where('business_id',$business->id)->where('order_type','restaurant')
             ->where(function($q)use($branchId,$primary,$includeLegacy){
                 $q->where('branch_id',$branchId);
                 if($branchId===$primary)$q->orWhere(function($legacy)use($includeLegacy){$legacy->whereNull('branch_id');if(!$includeLegacy)$legacy->whereNotNull('dining_table_id');});

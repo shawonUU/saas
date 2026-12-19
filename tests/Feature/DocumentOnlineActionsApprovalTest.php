@@ -86,9 +86,9 @@ class DocumentOnlineActionsApprovalTest extends TestCase
     }
     public function test_manual_fulfillment_alias_cannot_bypass_online_workflow():void
     {
-        [$b,$maker,$one,$two,$customer,$variant]=$this->fixture();$o=$this->order($b,$customer,$variant);$this->workflow($b,'ecommerce','online-orders','fulfillment',[$one,$two]);
-        $s=app(\App\Services\Public\Business\Admin\Logistics\Delivery\DeliveryList\LogisticsDeliveryApprovalService::class);$data=['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed','tracking_number'=>'TEST-1'];$doc=$s->submit($b,$maker,$data);$this->assertSame('Pending',$doc->approval_status);$this->assertSame('pending',$o->fresh()->delivery_status);$this->assertSame($doc->id,$s->submit($b,$maker,$data)->id);
-        $this->decide($b,$one,'delivery_change_requests',$doc->id,1);$this->assertSame('pending',$o->fresh()->delivery_status);$this->decide($b,$two,'delivery_change_requests',$doc->id,2);$this->assertSame('packed',$o->fresh()->delivery_status);$this->assertSame('TEST-1',$o->fresh()->tracking_number);$this->assertDatabaseCount('journals',1);
+        [$b,$maker,$one,$two,$customer,$variant]=$this->fixture();$o=$this->order($b,$customer,$variant);app(\App\Services\Public\Business\Admin\Logistics\Delivery\DeliveryList\DeliveryWorkflow::class)->markReady($b,$maker,$o->id);$this->workflow($b,'ecommerce','online-orders','fulfillment',[$one,$two]);
+        $s=app(\App\Services\Public\Business\Admin\Logistics\Delivery\DeliveryList\LogisticsDeliveryApprovalService::class);$data=['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed','tracking_number'=>'TEST-1'];$doc=$s->submit($b,$maker,$data);$this->assertSame('Pending',$doc->approval_status);$this->assertSame('ready',$o->fresh()->delivery_status);$this->assertSame($doc->id,$s->submit($b,$maker,$data)->id);
+        $this->decide($b,$one,'delivery_change_requests',$doc->id,1);$this->assertSame('ready',$o->fresh()->delivery_status);$this->decide($b,$two,'delivery_change_requests',$doc->id,2);$this->assertSame('packed',$o->fresh()->delivery_status);$this->assertSame('TEST-1',$o->fresh()->tracking_number);$this->assertDatabaseCount('journals',1);
     }
     public function test_gateway_settlement_uses_existing_payment_and_defers_clearing_journal():void
     {
@@ -103,14 +103,14 @@ class DocumentOnlineActionsApprovalTest extends TestCase
     }
     public function test_conflicting_fulfillment_policies_fail_closed():void
     {
-        [$b,$maker,$one,$two,$customer,$variant]=$this->fixture();$o=$this->order($b,$customer,$variant);$this->workflow($b,'ecommerce','online-orders','fulfillment',[$one]);$this->workflow($b,'logistics','delivery','delivery-list',[$two]);
+        [$b,$maker,$one,$two,$customer,$variant]=$this->fixture();$o=$this->order($b,$customer,$variant);app(\App\Services\Public\Business\Admin\Logistics\Delivery\DeliveryList\DeliveryWorkflow::class)->markReady($b,$maker,$o->id);$this->workflow($b,'ecommerce','online-orders','fulfillment',[$one]);$this->workflow($b,'logistics','delivery','delivery-list',[$two]);
         $s=app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\Fulfillment\DeliveryApprovalService::class);
-        $this->rejects(fn()=>$s->submit($b,$maker,['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed']),'approval');$this->assertDatabaseCount('delivery_change_requests',0);$this->assertSame('pending',$o->fresh()->delivery_status);
+        $this->rejects(fn()=>$s->submit($b,$maker,['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed']),'approval');$this->assertDatabaseCount('delivery_change_requests',0);$this->assertSame('ready',$o->fresh()->delivery_status);
     }
     public function test_rejected_delivery_does_not_change_order_and_can_submit_new_instruction():void
     {
-        [$b,$maker,$one,,$customer,$variant]=$this->fixture();$o=$this->order($b,$customer,$variant);$this->workflow($b,'ecommerce','online-orders','fulfillment',[$one]);$s=app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\Fulfillment\DeliveryApprovalService::class);
-        $doc=$s->submit($b,$maker,['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed']);$this->decide($b,$one,'delivery_change_requests',$doc->id,1,'Rejected');$this->assertSame('Rejected',$doc->fresh()->approval_status);$this->assertSame('pending',$o->fresh()->delivery_status);
+        [$b,$maker,$one,,$customer,$variant]=$this->fixture();$o=$this->order($b,$customer,$variant);app(\App\Services\Public\Business\Admin\Logistics\Delivery\DeliveryList\DeliveryWorkflow::class)->markReady($b,$maker,$o->id);$this->workflow($b,'ecommerce','online-orders','fulfillment',[$one]);$s=app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\Fulfillment\DeliveryApprovalService::class);
+        $doc=$s->submit($b,$maker,['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed']);$this->decide($b,$one,'delivery_change_requests',$doc->id,1,'Rejected');$this->assertSame('Rejected',$doc->fresh()->approval_status);$this->assertSame('ready',$o->fresh()->delivery_status);
         $next=$s->submit($b,$maker,['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed']);$this->assertNotEquals($doc->id,$next->id);
     }
 }

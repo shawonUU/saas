@@ -240,7 +240,6 @@ document.addEventListener('DOMContentLoaded',function(){
     document.getElementById('um-close').addEventListener('click',close);document.getElementById('um-cancel').addEventListener('click',close);
     modal.addEventListener('click',e=>{if(e.target===modal)close();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)close();});
-    document.querySelectorAll('[data-ws-sidebar-toggle],[data-ws-sidebar-overlay]').forEach(el=>el.addEventListener('click',()=>document.body.classList.toggle('ws-sidebar-open')));
     const oldMode=@json(old('form_mode','')),oldId=@json(old('member_id',''));
     if(oldMode==='edit'){
         const btn=[...document.querySelectorAll('.um-edit')].find(el=>el.dataset.id===String(oldId));

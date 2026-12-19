@@ -18,6 +18,8 @@ html[data-theme="dark"] .workspace-layout{--ws-panel:#1c2435;--ws-bg:#111827;--w
 
 @media(max-width:680px){.workspace-content{padding:18px 14px 36px}.ws-toolbar{margin-bottom:17px}.ws-header-actions{gap:7px}.ws-header-actions .ws-store-label{display:none}.ws-header-actions .ws-button{padding:0 11px;min-height:38px}.ws-breadcrumb{font-size:11px}.ws-hero{grid-template-columns:1fr;padding:27px 25px;min-height:0;border-radius:17px}.ws-hero h1{font-size:27px}.ws-hero-art{display:none}.ws-stats{gap:10px;margin:14px 0 19px;grid-template-columns:repeat(2,minmax(0,1fr))}.ws-stat{padding:16px;min-height:129px}.ws-stat:nth-child(3){grid-column:1 / -1}.ws-stat strong{font-size:26px}.ws-stat-icon{width:37px;height:37px}.ws-stat-icon .ws-svg{width:17px;height:17px}.ws-panel{padding:17px;border-radius:15px}.ws-lower-grid{gap:15px}.ws-quick-grid{grid-template-columns:1fr}.ws-footer-note{flex-direction:column;gap:6px}}
 
+.workspace-content > .ws-toolbar{flex-wrap:wrap;gap:10px}
+.workspace-content > .ws-toolbar .ws-header-actions,.workspace-content > .ws-toolbar .ws-breadcrumb{min-width:0;flex-wrap:wrap}
 </style>
 
 <?php $__env->stopPush(); ?>
@@ -163,21 +165,5 @@ html[data-theme="dark"] .workspace-layout{--ws-panel:#1c2435;--ws-bg:#111827;--w
 
 <?php $__env->stopSection(); ?>
 
-<?php $__env->startPush('scripts'); ?>
-<script>
-document.addEventListener('DOMContentLoaded',function(){
-    const body=document.body;
-    const sidebar=document.querySelector('.workspace-sidebar');
-    document.querySelectorAll('[data-ws-sidebar-toggle],[data-ws-sidebar-overlay]').forEach(el=>{
-        el.addEventListener('click',()=>body.classList.toggle('ws-sidebar-open'));
-    });
-    document.addEventListener('keydown',e=>{
-        if(e.key==='Escape')body.classList.remove('ws-sidebar-open');
-    });
-    sidebar?.querySelectorAll('a').forEach(a=>{
-        a.addEventListener('click',()=>body.classList.remove('ws-sidebar-open'));
-    });
-});
-</script>
-<?php $__env->stopPush(); ?>
+
 <?php echo $__env->make('public.business.admin.layout', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\saas-backend\resources\views/public/business/admin/dashboard.blade.php ENDPATH**/ ?>

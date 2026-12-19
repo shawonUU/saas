@@ -21,7 +21,7 @@ final class RestaurantMasterRules
             if($tables->exists())self::fail(t('Remove, deactivate or move the affected dining tables first.','আগে সংশ্লিষ্ট ডাইনিং টেবিল সরান, নিষ্ক্রিয় করুন অথবা স্থানান্তর করুন।'));
         }
         if($slug==='tables'&&($disable||(int)$row->capacity!==(int)($after['capacity']??$row->capacity)||(int)$row->dining_area_id!==(int)($after['dining_area_id']??$row->dining_area_id))){
-            $open=Order::where('business_id',$business->id)->where('channel','restaurant')->where('dining_table_id',$row->id)->whereIn('status',['draft','confirmed'])->whereNull('restaurant_closed_at')->exists();
+            $open=Order::where('business_id',$business->id)->where('order_type','restaurant')->where('dining_table_id',$row->id)->whereIn('status',['draft','confirmed'])->whereNull('restaurant_closed_at')->exists();
             $reserved=DB::table('restaurant_reservations')->where('business_id',$business->id)->where('dining_table_id',$row->id)->whereNull('deleted_at')->whereIn('status',['confirmed','seated'])->where('ends_at','>',now())->exists();
             if($open||$reserved)self::fail(t('Close the open bill or move the reservation before changing this table.','এই টেবিল পরিবর্তনের আগে খোলা বিল বন্ধ করুন অথবা রিজার্ভেশন সরান।'));
         }

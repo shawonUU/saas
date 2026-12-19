@@ -108,11 +108,12 @@ class BranchOnlineOperationsTest extends TestCase
     public function test_manual_fulfillment_is_branch_scoped_and_approval_preserves_location():void
     {
         [$b,$maker,$one,,$customer,$variant]=$this->fixture();[$primary,$outlet,$main,$warehouse]=$this->locations($b,$maker,$variant);$o=$this->order($b,$customer,$variant);
+        request()->attributes->set('current_branch',$primary);app(\App\Services\Public\Business\Admin\Logistics\Delivery\DeliveryList\DeliveryWorkflow::class)->markReady($b,$maker,$o->id);
         $this->workflow($b,'ecommerce','online-orders','fulfillment',[$one]);
         $s=app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\Fulfillment\DeliveryApprovalService::class);$data=['request_key'=>$this->key(),'order_id'=>$o->id,'delivery_status'=>'packed'];
         request()->attributes->set('current_branch',$outlet);$this->inaccessible(fn()=>$s->submit($b,$maker,$data));
         $this->assertEquals(0,app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\OnlineOrderList\OnlineOrderService::class)->workspace($b,$maker)->count());
-        request()->attributes->set('current_branch',$primary);$doc=$s->submit($b,$maker,$data);$this->assertEquals($primary->id,$doc->branch_id);$this->assertEquals($main->id,$doc->warehouse_id);$this->assertSame('pending',$o->fresh()->delivery_status);
+        request()->attributes->set('current_branch',$primary);$doc=$s->submit($b,$maker,$data);$this->assertEquals($primary->id,$doc->branch_id);$this->assertEquals($main->id,$doc->warehouse_id);$this->assertSame('ready',$o->fresh()->delivery_status);
         request()->attributes->set('current_branch',$outlet);$this->decide($b,$one,'delivery_change_requests',$doc->id,1);$this->assertSame('packed',$o->fresh()->delivery_status);
         $this->assertDatabaseCount('journals',1);$this->assertEquals(4,$this->stock($b,$variant,$main));$this->assertEquals(4,$this->stock($b,$variant,$warehouse));
     }

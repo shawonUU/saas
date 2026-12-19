@@ -1,5 +1,5 @@
 @extends('public.business.admin.sales.restaurant-pos.layout')
-@section('content')
+@section('restaurant-pos-content')
 @php
     $key = request()->route('business');
     $prefix = 'business.admin.sales.restaurant-pos.';
@@ -18,7 +18,7 @@
     }
     $routes['void'] = route($prefix.'void',['business'=>$key,'order'=>'__ORDER__','item'=>'__ITEM__']);
 @endphp
-<main class="restaurant-workspace rpos-workspace" id="restaurant-pos">
+<main class="workspace-content restaurant-workspace rpos-workspace" id="restaurant-pos">
     <div class="rpos-heading">
         <div class="rpos-heading-title">
             <span class="rpos-brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 3-3 6-3 10h4V3h-1Zm1 10v8"/></svg></span>
@@ -41,8 +41,6 @@
             @else<span class="rst-muted">{{ $warehouse->name }}</span>@endif
             <a class="ret-btn alt rpos-kitchen-link" href="{{ route('business.admin.restaurant.kitchen-display.kitchen-tickets.index',['business'=>$key]) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0M3 17h18M5 20h14M12 3v3" stroke-linecap="round"/></svg><span>{{ t('Kitchen','কিচেন') }}</span></a>
             <button type="button" id="rpos-shortcuts" class="ret-btn alt rpos-shortcuts-button" title="{{ t('Keyboard shortcuts','কিবোর্ড শর্টকাট') }}" aria-label="{{ t('Keyboard shortcuts','কিবোর্ড শর্টকাট') }}"><span aria-hidden="true">⌨</span></button>
-            <button type="button" id="theme-toggle" class="ret-btn alt rpos-theme" aria-label="{{ t('Toggle light and dark mode','লাইট ও ডার্ক মোড বদলান') }}" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.5 13a8.5 8.5 0 1 1-9.5-9.5A6.5 6.5 0 0 0 20.5 13Z" stroke-linejoin="round"/></svg><span id="theme-label">{{ t('Dark','ডার্ক') }}</span></button>
-            <form class="language-form" action="{{ url('/language') }}" method="POST">@csrf<input type="hidden" name="lang" value="{{ session('portal_lang','en') === 'en' ? 'bn' : 'en' }}"><button class="ret-btn alt" type="submit" aria-label="{{ t('Switch to Bangla','ইংরেজিতে দেখুন') }}">{{ session('portal_lang','en') === 'en' ? 'বাংলা' : 'EN' }}</button></form>
             <button type="button" class="ret-btn rpos-new-button" id="rpos-new" aria-keyshortcuts="F4" title="{{ t('New order','নতুন অর্ডার') }} · F4"><span aria-hidden="true">＋</span>{{ t('New order','নতুন অর্ডার') }}</button>
         </div>
     </div>

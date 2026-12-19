@@ -8,14 +8,14 @@ use App\Services\Public\Business\Admin\Sales\Orders\SalesOrderApprovalService;
 class RetailSaleApprovalService extends SalesOrderApprovalService
 {
     protected function action(): string { return Actions::RETAIL_SALE; }
-    protected function channel(): string { return 'pos'; }
+    protected function orderType(): string { return 'retail_pos'; }
     protected function rules(): array
     {
         return parent::rules()+['expected_total'=>'required|numeric|min:0|decimal:0,2','payment_mode'=>'required|in:full,partial,due','tendered'=>'required|numeric|min:0|decimal:0,2|max:999999999999'];
     }
     protected function normalized(Business $business,array $data): array
     {
-        $data=parent::normalized($business,$data);$data['shipping']=0;return $data;
+        $data=parent::normalized($business,$data);$data['shipping']=0;if(isset($data['_order_workflow_version']))$data['service_type']='counter';return $data;
     }
     protected function payment(Business $business,array $data,array $totals,bool $checkPolicy=true): array
     {

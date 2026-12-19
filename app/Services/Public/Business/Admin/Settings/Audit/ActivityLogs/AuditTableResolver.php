@@ -8,11 +8,14 @@ class AuditTableResolver
         'hr/employees/employee-list'=>'hr_employees','hr/attendance/daily-attendance'=>'hr_attendances',
         'configurations/branch'=>'branches','configurations/warehouse'=>'warehouses','settings/locations/warehouses'=>'warehouses',
         'inventory/stock-in'=>'stock_in_receipts',
+        'inventory/po-receive'=>'purchases',
+        'settings/subscription'=>'subscription_payments',
         'inventory/movements/stock-transfer'=>'stock_transfers', 'inventory/movements/stock-adjustment'=>'stock_adjustments',
         'inventory/movements/wastage'=>'restaurant_wastages','restaurant/production'=>'restaurant_productions',
         'sales/settings/pos-settings'=>'branch_pos_setting_requests',
         'configurations/products/branch-settings'=>'branch_variant_requests',
         'sales/orders'=>'orders', 'sales/quotations'=>'quotations', 'sales/returns'=>'returns',
+        'sales/create-order'=>'orders', 'sales/online-orders'=>'orders',
         'purchase/purchase-orders'=>'purchase_orders', 'purchase/receiving'=>'purchases',
         'purchase/purchase-returns'=>'purchase_returns',
         'retail/orders'=>'orders', 'retail/purchases'=>'purchases', 'retail/returns'=>'returns',
@@ -25,6 +28,8 @@ class AuditTableResolver
         'finance/banking/bank-reconciliation'=>'gateway_settlement_requests',
         'ecommerce/online-orders/fulfillment'=>'delivery_change_requests',
         'logistics/delivery/delivery-list'=>'delivery_change_requests',
+        'logistics/courier/courier-booking'=>'courier_shipments',
+        'logistics/cod/cod-collection'=>'finance_payment_requests',
     ];
     public static function fromPath(string $path): ?string
     {

@@ -32,10 +32,12 @@ final class OperationalNotificationScanner
         $q=[];
         $q['purchase.order.approved']=$this->rows($this->warehouse($this->source('purchase_orders','approved_at',$cutoff)->where('s.approval_status','Approved'),'warehouse_id','w',true),'approved_at','s.branch_id','s.po_no');
         $q['purchase.receipt.posted']=$this->rows($this->warehouse($this->posted('purchases',$cutoff),'warehouse_id','w',true),'posted_at','s.branch_id','s.purchase_no');
-        foreach(['sales.order.posted'=>['admin','pos'],'restaurant.bill.posted'=>['restaurant']] as $key=>$channels)$q[$key]=$this->rows($this->warehouse($this->posted('orders',$cutoff)->whereIn('s.channel',$channels)->where('s.status','!=','cancelled'),'warehouse_id','w',true),'posted_at','s.branch_id','s.order_no');
+        $q['sales.order.posted']=$this->rows($this->warehouse($this->posted('orders',$cutoff)->where('s.channel','admin')->whereIn('s.order_type',['standard','retail_pos'])->where('s.status','!=','cancelled'),'warehouse_id','w',true),'posted_at','s.branch_id','s.order_no');
+        $q['restaurant.bill.posted']=$this->rows($this->warehouse($this->posted('orders',$cutoff)->where('s.order_type','restaurant')->where('s.status','!=','cancelled'),'warehouse_id','w',true),'posted_at','s.branch_id','s.order_no');
         $q['sales.return.posted']=$this->rows($this->warehouse($this->posted('returns',$cutoff),'warehouse_id','w',true),'posted_at');
         // Receipt is distinct from successful posting. Pending COD orders may be announced as received.
         $q['ecommerce.order.received']=$this->rows($this->warehouse($this->source('orders','created_at',$cutoff)->where('s.channel','online')->whereNotIn('s.status',['cancelled','returned'])->whereNotIn('s.approval_status',['Rejected','Cancelled']),'warehouse_id','w',true),'created_at','s.branch_id','s.order_no');
+        $q['logistics.delivery.ready']=$this->rows($this->warehouse($this->source('orders','delivery_ready_at',$cutoff)->where('s.delivery_status','ready')->where('s.status','confirmed')->where('s.approval_status','Approved')->where(fn($x)=>$x->whereNull('s.posting_status')->orWhere('s.posting_status','posted')),'warehouse_id','w',true),'delivery_ready_at','s.branch_id','s.order_no');
         $transfer=$this->warehouse($this->warehouse($this->posted('stock_transfers',$cutoff),'from_warehouse_id','w'),'to_warehouse_id','dest');
         $q['inventory.transfer.posted']=$this->rows($transfer,'posted_at','w.branch_id','s.transfer_no','dest.branch_id');
         foreach(['inventory.adjustment.posted'=>'stock_adjustments','inventory.wastage.posted'=>'restaurant_wastages','restaurant.production.posted'=>'restaurant_productions'] as $key=>$table)$q[$key]=$this->rows($this->warehouse($this->posted($table,$cutoff)),'posted_at','w.branch_id');
@@ -52,8 +54,10 @@ final class OperationalNotificationScanner
         }
         foreach(['sales.cancel.posted'=>'cancel','sales.refund.posted'=>'refund'] as $key=>$kind)$q[$key]=$this->rows($this->warehouse($this->posted('sales_action_requests',$cutoff)->where('s.kind',$kind),'warehouse_id','w',true),'posted_at','s.branch_id','s.document_no');
         // KOT status lives on order items, not a separate ticket table. Notify current queue/ready items only.
-        foreach(['restaurant.kitchen.queued'=>['sent_at',['queued','preparing']],'restaurant.kitchen.ready'=>['ready_at',['ready']]] as $key=>[$time,$status]){
-            $items=$this->source('order_items',$time,$cutoff)->whereIn('s.kitchen_status',$status)->join('orders as o',fn($j)=>$j->on('o.id','=','s.order_id')->on('o.business_id','=','s.business_id'))->join('warehouses as w',fn($j)=>$j->on('w.id','=','o.warehouse_id')->on('w.business_id','=','o.business_id')->on('w.branch_id','=','o.branch_id'))->where('o.channel','restaurant')->whereIn('o.status',['draft','confirmed'])->whereNull('o.deleted_at')->whereNull('w.deleted_at');
+        foreach(['restaurant.kitchen.queued'=>['sent_at',['queued','preparing']],'restaurant.kitchen.ready'=>['ready_at',['ready']],'sales.kitchen.ready'=>['ready_at',['ready']]] as $key=>[$time,$status]){
+            $items=$this->source('order_items',$time,$cutoff)->whereIn('s.kitchen_status',$status)->join('orders as o',fn($j)=>$j->on('o.id','=','s.order_id')->on('o.business_id','=','s.business_id'))->join('warehouses as w',fn($j)=>$j->on('w.id','=','o.warehouse_id')->on('w.business_id','=','o.business_id')->on('w.branch_id','=','o.branch_id'))->whereIn('o.status',['draft','confirmed'])->where('o.approval_status','Approved')->whereNull('o.deleted_at')->whereNull('w.deleted_at');
+            if($key==='restaurant.kitchen.ready')$items->where('o.order_type','restaurant');
+            if($key==='sales.kitchen.ready')$items->where('o.order_type','!=','restaurant');
             $q[$key]=$this->rows($items,$time,'o.branch_id','o.order_no');
         }
         $q['restaurant.reservation.created']=$this->rows($this->source('restaurant_reservations','created_at',$cutoff)->whereIn('s.status',['confirmed','seated']),'created_at');

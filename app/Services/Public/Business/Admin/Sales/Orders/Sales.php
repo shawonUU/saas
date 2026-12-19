@@ -22,6 +22,9 @@ class Sales
     {
         return DB::transaction(function () use ($business, $data, $channel, $draft): Order {
             Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
+            if (!in_array($channel, ['admin', 'online', 'pos', 'restaurant'], true)) $this->fail('channel', t('Invalid order source.', 'অর্ডারের উৎস সঠিক নয়।'));
+            $source = $channel === 'online' ? 'online' : 'admin';
+            $orderType = match ($channel) { 'pos' => 'retail_pos', 'restaurant' => 'restaurant', default => 'standard' };
             if(in_array($channel,['admin','pos'],true)&&app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->current($business)&&!app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->current($business)->is_default)$this->fail('branch','Use the branch-aware sales document service.');
             if(in_array($channel,['admin','pos'],true)) \App\Services\Public\Business\Admin\Sales\SalesPostingGuard::requireNoWorkflow($business,$channel==='admin'?'orders':'retail-pos');
             $registry=app(\App\Services\Public\Business\Admin\Approval\Core\ApprovalActionRegistry::class);
@@ -32,7 +35,7 @@ class Sales
             $location=[];
 
             if ($draft) {
-                $draft = Order::where('business_id', $business->id)->where('channel', 'restaurant')
+                $draft = Order::where('business_id', $business->id)->where('order_type', 'restaurant')
                     ->lockForUpdate()->findOrFail($draft->id);
                 if ($draft->status === 'confirmed') {
                     return $draft;
@@ -48,7 +51,7 @@ class Sales
                 if ($key !== '') {
                     $existing = Order::where('business_id', $business->id)->where('request_key', $key)->first();
                     if ($existing) {
-                        if ($existing->channel !== $channel || $existing->status === 'draft' || $existing->approval_input!==null) {
+                        if ($existing->channel !== $source || $existing->order_type !== $orderType || $existing->status === 'draft' || $existing->approval_input!==null) {
                             $this->fail('request_key', t('The sale reference belongs to another operation.', 'বিক্রয় রেফারেন্সটি অন্য কাজের জন্য ব্যবহার করা হয়েছে।'));
                         }
 
@@ -82,7 +85,9 @@ class Sales
                     'business_id' => $business->id,
                     'order_no' => getGenerateCode(Order::where('business_id', $business->id), 'order_no', 'SO'),
                     'request_key' => $key ?: null, 'customer_id' => $data['customer_id'] ?? null,
-                    'channel' => $channel, 'paid' => 0, 'credited' => 0,
+                    'channel' => $source, 'order_type' => $orderType,
+                    'service_type' => $channel === 'online' ? 'delivery' : ($data['service_type'] ?? 'counter'),
+                    'paid' => 0, 'credited' => 0,
                     'customer_name' => $data['customer_name'] ?? null, 'customer_email' => $data['customer_email'] ?? null,
                     'customer_phone' => $data['customer_phone'] ?? null, 'customer_address' => $data['customer_address'] ?? null,
                 ]));
@@ -184,7 +189,7 @@ class Sales
     }
     public function prepareRestaurantDocument(Business $business,Order $order,array $data): array
     {
-        if(DB::transactionLevel()<1 || (int)$order->business_id!==(int)$business->id || $order->channel!=='restaurant' || $order->status!=='draft')$this->fail('approval','Invalid restaurant bill preparation.');
+        if(DB::transactionLevel()<1 || (int)$order->business_id!==(int)$business->id || $order->order_type!=='restaurant' || $order->status!=='draft')$this->fail('approval','Invalid restaurant bill preparation.');
         $location=app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->identity($business,$order);
         return $this->prepareApprovalLines($business,array_replace($data,$location),'restaurant',app(RestaurantOrderPricing::class)->storedLines($business,$order));
     }

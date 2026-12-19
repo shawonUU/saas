@@ -1,0 +1,30 @@
+<dialog class="aa-modal aa-modal-wide" id="subscription-payment-record" aria-labelledby="subscription-payment-record-title">
+    <div class="aa-modal-head"><h2 id="subscription-payment-record-title">{{ t('Record received payment','গৃহীত পেমেন্ট যুক্ত করুন') }}</h2><button class="aa-button secondary" type="button" data-aa-close aria-label="{{ t('Close','বন্ধ করুন') }}">×</button></div>
+    <form method="POST" action="{{ route('authority.admin.businesses.subscriptions.payments.store') }}" data-subscription-submit id="subscription-payment-record-form">
+        @csrf<input type="hidden" name="_aa_modal" value="subscription-payment-record"><input type="hidden" name="request_key" value="{{ old('request_key',(string)\Illuminate\Support\Str::uuid()) }}">
+        <div class="aa-modal-body">
+            <div class="su-note warning" style="margin-top:0">{{ t('Use this form for money already received in the authority’s account. Saving verifies the payment and activates the selected plan.','অথরিটির অ্যাকাউন্টে ইতিমধ্যে টাকা পাওয়া গেলে এই ফর্ম ব্যবহার করুন। সংরক্ষণ করলে পেমেন্ট নিশ্চিত হবে এবং নির্বাচিত প্ল্যান সক্রিয় হবে।') }}</div>
+            <div class="su-grid">
+                <label class="su-field su-full"><span>{{ t('Business','ব্যবসা') }} *</span><select class="su-input" name="business_id" id="subscription-record-business" required><option value="">{{ t('Choose business','ব্যবসা নির্বাচন করুন') }}</option>@foreach($businesses as $business)<option value="{{ $business->id }}" data-category="{{ $business->category_id }}" @selected((int)old('business_id')===(int)$business->id)>{{ $business->name }}</option>@endforeach</select></label>
+                <label class="su-field"><span>{{ t('Plan','প্ল্যান') }} *</span><select class="su-input" name="plan_id" id="subscription-record-plan" required><option value="">{{ t('Choose plan','প্ল্যান নির্বাচন করুন') }}</option>@foreach($plans as $plan)@if((float)$plan->price>0)<option value="{{ $plan->id }}" data-category="{{ $plan->business_category_id }}" data-price="{{ number_format((float)$plan->price,2,'.','') }}" data-currency="{{ $plan->currency }}" @selected((int)old('plan_id')===(int)$plan->id)>{{ $plan->name }} — {{ $plan->currency }} {{ number_format((float)$plan->price,2) }}</option>@endif @endforeach</select></label>
+                <label class="su-field"><span>{{ t('Receiving method','পেমেন্ট গ্রহণের পদ্ধতি') }} *</span><select class="su-input" name="payment_method_id" id="subscription-record-method" required><option value="">{{ t('Choose method','পদ্ধতি নির্বাচন করুন') }}</option>@foreach($methods as $method)@if($method->type==='manual')<option value="{{ $method->id }}" data-currency="{{ $method->currency }}" @selected((int)old('payment_method_id')===(int)$method->id)>{{ t($method->name,$method->name_bn) }}</option>@endif @endforeach</select></label>
+            </div>
+            <div class="su-summary-total"><span>{{ t('Amount received','গৃহীত পরিমাণ') }}</span><strong data-record-payment-amount>—</strong></div>
+            <p class="su-subtle">{{ t('The amount must match the selected plan price.','গৃহীত টাকার পরিমাণ নির্বাচিত প্ল্যানের মূল্যের সমান হতে হবে।') }}</p>
+            <label class="su-field"><span>{{ t('Transaction / deposit reference','ট্রানজেকশন / জমার রেফারেন্স') }} *</span><input class="su-input" name="payment_reference" maxlength="150" value="{{ old('payment_reference') }}" required></label>
+            <label class="su-field"><span>{{ t('Payment note (optional)','পেমেন্টের নোট (ঐচ্ছিক)') }}</span><textarea class="su-input" name="payer_note" rows="2" maxlength="1000">{{ old('payer_note') }}</textarea></label>
+            <label class="su-field"><span>{{ t('Verification note (optional)','যাচাইয়ের মন্তব্য (ঐচ্ছিক)') }}</span><textarea class="su-input" name="review_note" rows="2" maxlength="1000">{{ old('review_note') }}</textarea></label>
+            <label class="su-check"><input type="checkbox" name="received_confirmed" value="1" required @checked(old('received_confirmed'))><span>{{ t('I have verified that the full plan amount was received in the authority’s account.','অথরিটির অ্যাকাউন্টে প্ল্যানের সম্পূর্ণ টাকা পাওয়া গেছে বলে আমি যাচাই করেছি।') }}</span></label>
+        </div>
+        <div class="aa-modal-footer"><button type="button" class="su-button secondary" data-aa-close>{{ t('Cancel','বাতিল') }}</button><button type="submit" class="su-button">{{ t('Record payment & activate','পেমেন্ট যুক্ত ও প্ল্যান সক্রিয় করুন') }}</button></div>
+    </form>
+</dialog>
+@push('scripts')
+<script>
+(()=>{const business=document.getElementById('subscription-record-business'),plan=document.getElementById('subscription-record-plan'),method=document.getElementById('subscription-record-method'),total=document.querySelector('[data-record-payment-amount]');if(!business||!plan||!method)return;
+ function methods(){const selected=plan.selectedOptions[0],currency=(selected?.dataset.currency||'').toUpperCase();[...method.options].forEach(option=>{if(!option.value)return;option.hidden=!currency||(option.dataset.currency||'').toUpperCase()!==currency;option.disabled=option.hidden;});if(method.selectedOptions[0]?.disabled)method.value='';const eligible=[...method.options].filter(option=>option.value&&!option.disabled);if(!method.value&&eligible.length===1)method.value=eligible[0].value;total.textContent=selected?.value?currency+' '+Number(selected.dataset.price||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';method.dispatchEvent(new Event('change',{bubbles:true}));}
+ function plans(){const category=business.selectedOptions[0]?.dataset.category;[...plan.options].forEach(option=>{if(!option.value)return;option.hidden=!category||option.dataset.category!==category;option.disabled=option.hidden;});if(plan.selectedOptions[0]?.disabled)plan.value='';methods();plan.dispatchEvent(new Event('change',{bubbles:true}));}
+ business.addEventListener('change',plans);plan.addEventListener('change',methods);plans();
+})();
+</script>
+@endpush

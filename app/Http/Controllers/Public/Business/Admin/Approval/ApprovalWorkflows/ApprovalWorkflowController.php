@@ -146,7 +146,7 @@ class ApprovalWorkflowController extends Controller
         DB::transaction(function () use ($validated, $stepUsers, $businessId, $module, $menu, $child, $existing, $scopeKey,$action,$rules,$priority,$sla,$actorId): void {
             Business::whereKey($businessId)->lockForUpdate()->firstOrFail();
             if($validated['is_enabled'] && (!$existing || !$existing->is_enabled) && $module->slug==='sales' && (!$menu || $menu->slug==='restaurant-pos') && !$child){
-                $open=DB::table('orders as o')->join('order_items as i','i.order_id','=','o.id')->where('o.business_id',$businessId)->where('i.business_id',$businessId)->where('o.channel','restaurant')->where('o.status','draft')->whereNull('o.deleted_at')->whereNull('i.deleted_at')->whereIn('i.kitchen_status',['queued','preparing','ready','served'])->exists();
+                $open=DB::table('orders as o')->join('order_items as i','i.order_id','=','o.id')->where('o.business_id',$businessId)->where('i.business_id',$businessId)->where('o.order_type','restaurant')->where('o.status','draft')->whereNull('o.deleted_at')->whereNull('i.deleted_at')->whereIn('i.kitchen_status',['queued','preparing','ready','served'])->exists();
                 if($open)throw ValidationException::withMessages(['is_enabled'=>t('Complete already-dispatched unbilled restaurant checks before enabling bill approval.','বিল অনুমোদন চালুর আগে কিচেনে পাঠানো পুরোনো বিল সম্পন্ন করুন।')]);
             }
             $workflow = $existing

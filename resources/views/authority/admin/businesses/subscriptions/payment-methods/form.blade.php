@@ -1,0 +1,45 @@
+@extends('authority.admin.layout')
+@push('styles')@include('portals.partials.subscription-billing-styles')@endpush
+@section('content')
+<div class="subscription-ui">
+    <div class="su-heading"><div><h1>{{ $record ? t('Edit payment method','পেমেন্ট পদ্ধতি সম্পাদনা') : t('Add payment method','পেমেন্ট পদ্ধতি যোগ করুন') }}</h1><p>{{ t('Use the authority’s receiving account for subscription payments.','সাবস্ক্রিপশন পেমেন্টের জন্য অথরিটির গ্রহণের অ্যাকাউন্ট ব্যবহার করুন।') }}</p></div><a class="su-button secondary" href="{{ route('authority.admin.businesses.subscriptions.payment-methods.index') }}">{{ t('Back','ফিরুন') }}</a></div>
+    <form method="POST" action="{{ $record ? route('authority.admin.businesses.subscriptions.payment-methods.update',['record'=>$record->id]) : route('authority.admin.businesses.subscriptions.payment-methods.store') }}" data-subscription-submit id="authority-payment-method-form">
+        @csrf @if($record)@method('PUT')@endif
+        <section class="su-card">
+            <h2>{{ t('Method details','পদ্ধতির তথ্য') }}</h2>
+            <div class="su-grid">
+                <label class="su-field"><span>{{ t('Name (English)','নাম (ইংরেজি)') }} *</span><input class="su-input" name="name" maxlength="150" value="{{ old('name',$record?->name) }}" required></label>
+                <label class="su-field"><span>{{ t('Name (Bangla)','নাম (বাংলা)') }}</span><input class="su-input" name="name_bn" maxlength="150" value="{{ old('name_bn',$record?->name_bn) }}"></label>
+                <label class="su-field"><span>{{ t('Payment type','পেমেন্টের ধরন') }} *</span><select class="su-input" name="type" id="authority-method-type" required><option value="manual" @selected(old('type',$record?->type??'manual')==='manual')>{{ t('Manual (bank / mobile payment)','ম্যানুয়াল (ব্যাংক / মোবাইল পেমেন্ট)') }}</option><option value="sslcommerz" @selected(old('type',$record?->type)==='sslcommerz')>SSLCommerz</option></select></label>
+                <label class="su-field"><span>{{ t('Currency','মুদ্রা') }} *</span><input class="su-input" name="currency" id="authority-method-currency" maxlength="3" minlength="3" value="{{ old('currency',$record?->currency??'BDT') }}" required style="text-transform:uppercase"><small class="su-help">{{ t('Use the same currency as the subscription plan. SSLCommerz payments use BDT.','সাবস্ক্রিপশন প্ল্যানের একই মুদ্রা ব্যবহার করুন। SSLCommerz পেমেন্টে BDT ব্যবহার হয়।') }}</small></label>
+            </div>
+            <label class="su-field"><span>{{ t('Payment instructions','পেমেন্টের নির্দেশনা') }}</span><textarea class="su-input" name="instructions" rows="3" maxlength="2000">{{ old('instructions',$record?->instructions) }}</textarea><small class="su-help">{{ t('Businesses see these instructions during checkout.','Checkout-এর সময় ব্যবসাগুলো এই নির্দেশনা দেখতে পাবে।') }}</small></label>
+            <label class="su-field"><span>{{ t('Status','অবস্থা') }}</span><select class="su-input" name="is_active"><option value="1" @selected((int)old('is_active',(int)($record?->is_active??true))===1)>{{ t('Active','সক্রিয়') }}</option><option value="0" @selected((int)old('is_active',(int)($record?->is_active??true))===0)>{{ t('Inactive','নিষ্ক্রিয়') }}</option></select></label>
+        </section>
+        <fieldset class="su-card" data-method-section="manual" style="min-width:0">
+            <h2>{{ t('Receiving account','গ্রহণের অ্যাকাউন্ট') }}</h2><div class="su-grid">
+                <label class="su-field"><span>{{ t('Account name','অ্যাকাউন্টের নাম') }}</span><input class="su-input" name="account_name" maxlength="150" value="{{ old('account_name',$record?->account_name) }}"></label>
+                <label class="su-field"><span>{{ t('Account / mobile number','অ্যাকাউন্ট / মোবাইল নম্বর') }} *</span><input class="su-input" name="account_number" maxlength="150" value="{{ old('account_number',$record?->account_number) }}" required></label>
+            </div><p class="su-subtle">{{ t('Businesses submit their transaction reference. An authorized staff member verifies the payment before the plan activates.','ব্যবসা ট্রানজেকশন রেফারেন্স জমা দেবে। অনুমতিপ্রাপ্ত কর্মকর্তা পেমেন্ট যাচাই করার পর প্ল্যান সক্রিয় হবে।') }}</p>
+        </fieldset>
+        <fieldset class="su-card" data-method-section="sslcommerz" style="min-width:0" hidden disabled>
+            <h2>SSLCommerz</h2>
+            @if($hasCredentials)<div class="su-note">{{ t('Gateway credentials are saved. Leave both fields blank to keep them, or enter new credentials to replace them.','গেটওয়ের পরিচয়তথ্য সংরক্ষিত আছে। আগেরগুলো রাখতে দুটো ঘর ফাঁকা রাখুন, অথবা বদলানোর জন্য নতুন তথ্য দিন।') }}</div>@endif
+            <div class="su-grid">
+                <label class="su-field"><span>{{ t('Store ID','স্টোর আইডি') }}@unless($hasCredentials) *@endunless</span><input class="su-input" name="store_id" maxlength="200" value="" autocomplete="off" data-method-credential></label>
+                <label class="su-field"><span>{{ t('Store password','স্টোর পাসওয়ার্ড') }}@unless($hasCredentials) *@endunless</span><input class="su-input" type="password" name="store_password" maxlength="255" value="" autocomplete="new-password" data-method-credential></label>
+            </div>
+            <input type="hidden" name="sandbox" value="0"><label class="su-check"><input type="checkbox" name="sandbox" value="1" @checked(old('sandbox',$sandbox??true))> {{ t('Sandbox mode (test payments)','Sandbox mode (পরীক্ষামূলক পেমেন্ট)') }}</label>
+            <p class="su-subtle">{{ t('Use sandbox credentials for testing. Turn off sandbox only when the authority’s live SSLCommerz account is ready.','পরীক্ষার জন্য sandbox-এর পরিচয়তথ্য ব্যবহার করুন। অথরিটির live SSLCommerz অ্যাকাউন্ট প্রস্তুত হলে sandbox বন্ধ করুন।') }}</p>
+            <p class="su-subtle">{{ t('Sandbox methods are hidden from business checkout in production and cannot activate production subscriptions.','লাইভ সিস্টেমে ব্যবসার চেকআউটে sandbox পদ্ধতি দেখানো হবে না এবং এর পেমেন্টে লাইভ সাবস্ক্রিপশন সক্রিয় হবে না।') }}</p>
+        </fieldset>
+        <div class="su-actions"><button class="su-button" type="submit">{{ t('Save payment method','পেমেন্ট পদ্ধতি সংরক্ষণ') }}</button><a class="su-button secondary" href="{{ route('authority.admin.businesses.subscriptions.payment-methods.index') }}">{{ t('Cancel','বাতিল') }}</a></div>
+    </form>
+</div>
+@endsection
+@push('scripts')
+@include('portals.partials.subscription-billing-script')
+<script>
+(()=>{const form=document.getElementById('authority-payment-method-form'),type=document.getElementById('authority-method-type'),currency=document.getElementById('authority-method-currency');if(!form||!type)return;const saved=@json((bool)$hasCredentials);function update(){form.querySelectorAll('[data-method-section]').forEach(section=>{section.hidden=section.dataset.methodSection!==type.value;section.disabled=section.hidden;});form.querySelectorAll('[data-method-credential]').forEach(input=>{input.required=type.value==='sslcommerz'&&!saved;});currency.readOnly=type.value==='sslcommerz';if(currency.readOnly)currency.value='BDT';}type.addEventListener('change',update);update();})();
+</script>
+@endpush

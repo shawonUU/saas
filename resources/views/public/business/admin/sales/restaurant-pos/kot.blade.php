@@ -3,10 +3,10 @@
     $batch=(int)request('batch',0);
     $ticketItems=collect($orderData['items'])->filter(fn($item)=>($item['kitchen_status'] ?? 'draft')!=='void' && (!$batch || (int)$item['kitchen_batch']===$batch));
     $groups=$ticketItems->groupBy(fn($item)=>($item['kitchen_station_id'] ?? 0).'-'.($item['kitchen_batch'] ?? 0));
-    $types=['dine_in'=>t('Dine-in','ডাইন-ইন'),'takeaway'=>t('Takeaway','টেকঅ্যাওয়ে'),'delivery'=>t('Delivery','ডেলিভারি')];
+    $types=['counter'=>t('Counter','কাউন্টার'),'dine_in'=>t('Dine-in','ডাইন-ইন'),'takeaway'=>t('Takeaway','টেকঅ্যাওয়ে'),'delivery'=>t('Delivery','ডেলিভারি')];
 @endphp
 @unless(request()->boolean('embed'))
-<div class="actions"><a href="{{ route('business.admin.sales.restaurant-pos.index',['business'=>request()->route('business'),'order'=>$orderData['id']]) }}">{{ t('Back to order','অর্ডারে ফিরুন') }}</a> <button type="button" onclick="window.print()">{{ t('Print tickets','টিকিট প্রিন্ট') }}</button></div>
+<div class="actions"><a href="{{ $backUrl ?? route('business.admin.sales.restaurant-pos.index',['business'=>request()->route('business'),'order'=>$orderData['id']]) }}">{{ t('Back to order','অর্ডারে ফিরুন') }}</a> <button type="button" onclick="window.print()">{{ t('Print tickets','টিকিট প্রিন্ট') }}</button></div>
 @endunless
 @forelse($groups as $group)
 @php $first=$group->first(); @endphp

@@ -8,4 +8,4 @@ html[data-theme=dark] .ret-page{--rp-bg:#111827;--rp-panel:#1d2738;--rp-border:#
 @media(max-width:700px){.ret-grid{grid-template-columns:1fr}.ret-kpis{grid-template-columns:repeat(2,1fr)}.ret-cart-row,.ret-cart-row.purchase{grid-template-columns:1fr 80px 85px 36px}.ret-title h1{font-size:20px}}
 </style>
 
-<script>document.addEventListener('DOMContentLoaded',()=>{const buttons=[...document.querySelectorAll('[data-ws-sidebar-toggle]')],overlay=document.querySelector('[data-ws-sidebar-overlay]');function toggle(open){document.body.classList.toggle('ws-sidebar-open',open);buttons.forEach(b=>b.setAttribute('aria-expanded',String(open)))}buttons.forEach(b=>b.onclick=()=>toggle(!document.body.classList.contains('ws-sidebar-open')));if(overlay)overlay.onclick=()=>toggle(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});});</script>
+

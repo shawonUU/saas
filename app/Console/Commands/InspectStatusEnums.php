@@ -22,7 +22,7 @@ final class InspectStatusEnums extends Command
         $schema=DB::getDatabaseName();$errors=0;$nonEnum=0;$checked=0;
         $columns=DB::table('information_schema.COLUMNS')->where('TABLE_SCHEMA',$schema)
             ->where(function($q){$q->where('COLUMN_NAME','status')->orWhere('COLUMN_NAME','channel')
-                ->orWhere('COLUMN_NAME','service_type')->orWhere('COLUMN_NAME','execution_status')
+                ->orWhere('COLUMN_NAME','order_type')->orWhere('COLUMN_NAME','delivery_method')->orWhere('COLUMN_NAME','service_type')->orWhere('COLUMN_NAME','execution_status')
                 ->orWhere('COLUMN_NAME','attendance_status')->orWhere('COLUMN_NAME','previous_status')
                 ->orWhere('COLUMN_NAME','subscription_status')->orWhere('COLUMN_NAME','posting_status')
                 ->orWhere('COLUMN_NAME','delivery_status')->orWhere('COLUMN_NAME','kitchen_status')

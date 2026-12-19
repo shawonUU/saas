@@ -440,7 +440,8 @@
 <script src="<?php echo e(asset('js/business-notification-channels.js')); ?>"></script>
 <script src="<?php echo e(asset('js/business-mobile-notifications.js')); ?>"></script>
 <?php echo $__env->yieldPushContent('scripts'); ?>
-
+<?php echo $__env->make('public.business.admin.partials.sidebar-styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('public.business.admin.partials.sidebar-script', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 </body>
 </html>
 <?php /**PATH C:\laragon\www\saas-backend\resources\views/public/business/admin/layout.blade.php ENDPATH**/ ?>

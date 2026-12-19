@@ -22,13 +22,11 @@
             <div>
                 <button type="button" class="ret-btn alt ret-mobile-nav" data-ws-sidebar-toggle aria-label="{{ t('Open navigation','মেনু খুলুন') }}">☰</button>
                 <h1>{{ t('Stock In', 'স্টক ইন') }}</h1>
+                <p>{{ t('Add stock directly with quantity, unit rate and the correct accounting source.', 'পরিমাণ, একক দর ও সঠিক হিসাবের উৎস দিয়ে সরাসরি মজুত যোগ করুন।') }}</p>
             </div>
             <div class="ret-actions">
-                @if($canReceiveOrder)
-                    <a class="ret-btn alt" href="{{ route('business.admin.purchase.purchase-orders.index', ['business' => $businessKey]) }}">{{ t('Receive against a PO', 'ক্রয় আদেশ থেকে গ্রহণ') }}</a>
-                @endif
-                @if($canReceivePurchase)
-                    <a class="ret-btn alt" href="{{ route('business.admin.purchase.receiving.create', ['business' => $businessKey]) }}">{{ t('Purchase without a PO', 'ক্রয় আদেশ ছাড়া ক্রয় গ্রহণ') }}</a>
+                @if($canViewPoReceive)
+                    <a class="ret-btn alt" href="{{ route('business.admin.inventory.po-receive.index', ['business' => $businessKey]) }}">{{ t('PO Receive', 'ক্রয় আদেশ গ্রহণ') }}</a>
                 @endif
                 @if($permissions['create'])
                     <button type="button" class="ret-btn" data-listui-open="stock-in-create">{{ t('New direct receipt', 'সরাসরি স্টক গ্রহণ') }}</button>

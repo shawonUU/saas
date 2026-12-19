@@ -16,6 +16,7 @@ use App\Models\SubscriptionPlanChildMenu;
 use App\Models\SubscriptionPlanMenu;
 use App\Models\SubscriptionPlanModule;
 use App\Services\Public\Business\Admin\Settings\Notifications\NotificationService;
+use App\Services\Public\Business\Admin\Settings\Subscription\SubscriptionBillingAccess;
 use Illuminate\Support\Collection;
 
 /**
@@ -39,13 +40,14 @@ class BusinessNavigation
             return collect();
         }
 
-        // No active subscription (or wrong category, expired plan) means no navigation.
+        // An expired plan hides operations. Eligible billing admins can still renew.
         $now = now();
         $subscription = BusinessSubscription::query()
             ->with('plan')
             ->where('business_id', $business->id)
             ->where('subscription_status', 'active')
             ->where('is_active', true)
+            ->where('approval_status', 'Approved')
             ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
             ->whereNull('canceled_at')
@@ -55,7 +57,7 @@ class BusinessNavigation
                 && $row->plan->is_active
                 && $row->plan->approval_status === 'Approved');
         if (! $subscription) {
-            return collect();
+            return $this->withBilling(collect(), $business, $user);
         }
 
         $categoryId = $category->id;
@@ -86,7 +88,7 @@ class BusinessNavigation
         $access = $user && ! $owner ? $user->accesses()->where('can_view', true)
             ->where('is_active', true)->where('approval_status', 'Approved')->get() : collect();
 
-        return Module::query()->with([
+        $tree = Module::query()->with([
             'menus' => fn ($q) => $q->where('is_active', true)
                 ->where('approval_status', 'Approved')->withCount('children'),
             'menus.children' => fn ($q) => $q->where('is_active', true)->where('approval_status', 'Approved'),
@@ -147,6 +149,34 @@ class BusinessNavigation
 
                 return $menus->isNotEmpty();
             })->values();
+
+        return $this->withBilling($tree, $business, $user);
+    }
+
+    private function withBilling(Collection $tree, Business $business, ?BusinessUser $user): Collection
+    {
+        if (!$user) return $tree;
+        // Apply the narrow billing gate even if a plan already contains this menu.
+        $tree = $tree->map(function ($module) {
+            if ($module->slug !== 'settings') return $module;
+            $module = clone $module;
+            $module->setRelation('menus', $module->menus->reject(fn ($menu) => $menu->slug === 'subscription')->values());
+            return $module;
+        })->filter(fn ($module) => $module->menus->isNotEmpty())->values();
+        if (!app(SubscriptionBillingAccess::class)->allowed($business, $user)) return $tree;
+
+        $settings = Module::where('slug', 'settings')->first();
+        $menu = $settings?->menus()->where('slug', 'subscription')->withCount('children')->first();
+        if (!$settings || !$menu) return $tree;
+        $menu->setRelation('children', collect());
+        $existing = $tree->firstWhere('id', $settings->id);
+        if ($existing) {
+            $existing->setRelation('menus', $existing->menus->push($menu)->sortBy('sort_order')->values());
+        } else {
+            $settings->setRelation('menus', collect([$menu]));
+            $tree->push($settings);
+        }
+        return $tree->sortBy('sort_order')->values();
     }
 
     private function overrides(string $model, string $column, int $businessId, int $subscriptionId, $now): array

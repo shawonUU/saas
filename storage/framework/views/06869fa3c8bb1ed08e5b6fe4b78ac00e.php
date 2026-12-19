@@ -1,0 +1,3 @@
+
+<?php echo $__env->make('public.business.admin.logistics.delivery.delivery-list.index', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\admin\retail\delivery\index.blade.php ENDPATH**/ ?>

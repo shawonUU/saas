@@ -440,6 +440,7 @@
 <script src="{{ asset('js/business-notification-channels.js') }}"></script>
 <script src="{{ asset('js/business-mobile-notifications.js') }}"></script>
 @stack('scripts')
-
+@include('public.business.admin.partials.sidebar-styles')
+@include('public.business.admin.partials.sidebar-script')
 </body>
 </html>

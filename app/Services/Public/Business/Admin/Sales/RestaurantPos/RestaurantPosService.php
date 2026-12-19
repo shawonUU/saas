@@ -63,7 +63,7 @@ class RestaurantPosService
             if (! $order) {
                 $existing = Order::where('business_id', $business->id)->where('request_key', $data['request_key'])->first();
                 if ($existing) {
-                    if ($existing->channel !== 'restaurant') {
+                    if ($existing->order_type !== 'restaurant') {
                         $this->fail('request_key', t('This reference belongs to another sale.', 'এই রেফারেন্সটি অন্য বিক্রয়ের জন্য ব্যবহার করা হয়েছে।'));
                     }
 
@@ -88,7 +88,7 @@ class RestaurantPosService
                 $order->update($values);
             } else {
                 $order = Order::create(array_merge($values,$identity, [
-                    'business_id' => $business->id, 'channel' => 'restaurant', 'status' => 'draft',
+                    'business_id' => $business->id, 'channel' => 'admin', 'order_type' => 'restaurant', 'status' => 'draft',
                     'request_key' => $data['request_key'],
                     'restaurant_workflow' => $this->workflow->snapshot($business,$identity['branch_id']??(int)app(\App\Services\Public\Business\Admin\Configurations\Branch\BranchAccess::class)->ensureDefault($business)->id),
                     'order_no' => getGenerateCode(Order::where('business_id', $business->id), 'order_no', 'SO'),
@@ -121,6 +121,7 @@ class RestaurantPosService
                     ->update(['status' => 'seated', 'order_id' => $order->id]);
             }
             if (! empty($data['send_to_kitchen'])) {
+                app(\App\Services\Public\Business\Admin\Sales\Orders\OrderKitchenService::class)->assertCanPrepare($business, $order);
                 $this->queueItems($business, $order);
             }
 
@@ -135,6 +136,7 @@ class RestaurantPosService
             $order = $this->find($business, $id, true);
             $this->checkVersion($order, $version);
             $this->requireActive($order);
+            app(\App\Services\Public\Business\Admin\Sales\Orders\OrderKitchenService::class)->assertCanPrepare($business, $order);
             if ($this->queueItems($business, $order)) {
                 $order->increment('restaurant_version');
             }
@@ -189,7 +191,7 @@ class RestaurantPosService
     public function finishApprovedBill(Business $business,int $id,array $payment=['tendered'=>0,'change'=>0]): void
     {
         // Execution is authorized by the engine, not the final approver's selected workspace.
-        $order=Order::where('business_id',$business->id)->where('channel','restaurant')->lockForUpdate()->findOrFail($id);
+        $order=Order::where('business_id',$business->id)->where('order_type','restaurant')->lockForUpdate()->findOrFail($id);
         app(SalesLocation::class)->identity($business,$order);
         abort_unless(DB::transactionLevel()>0 && $order->status==='confirmed' && $order->approval_status==='Approved' && $order->posting_status==='posting',403);
         if($this->workflow->forOrder($order)['auto_send_to_kitchen']) $this->queueItems($business,$order);
@@ -311,6 +313,7 @@ class RestaurantPosService
             $order = $this->find($business, $id, true);
             $this->checkVersion($order, $version);
             $this->requireActive($order);
+            app(\App\Services\Public\Business\Admin\Sales\Orders\OrderKitchenService::class)->assertCanPrepare($business, $order);
             $ready = $order->items()->where('business_id', $business->id)->where('kitchen_status', 'ready')->lockForUpdate()->get();
             if ($ready->isEmpty()) {
                 $this->fail('items', t('No ready items are waiting to be served.', 'পরিবেশনের জন্য প্রস্তুত কোনো খাবার নেই।'));
@@ -335,7 +338,7 @@ class RestaurantPosService
         if ($orders->isEmpty()) {
             return [];
         }
-        abort_unless($orders->every(fn (Order $order): bool => (int) $order->business_id === (int) $business->id && $order->channel === 'restaurant'), 404);
+        abort_unless($orders->every(fn (Order $order): bool => (int) $order->business_id === (int) $business->id && $order->order_type === 'restaurant'), 404);
         $visible=app(RestaurantBranch::class)->workspaceOrders(Order::query(),$business)->whereIn('id',$orders->pluck('id'))->count();
         abort_unless($visible===$orders->count(),404);
         $items = OrderItem::where('business_id', $business->id)->whereIn('order_id', $orders->pluck('id'))
@@ -366,7 +369,8 @@ class RestaurantPosService
         return [
             'id' => (int) $order->id, 'order_no' => $order->order_no, 'version' => (int) $order->restaurant_version,
             'branch_id'=>$order->branch_id,'warehouse_id'=>$order->warehouse_id,
-            'status' => $order->status, 'service_type' => $order->service_type, 'dining_table_id' => $order->dining_table_id,
+            'status' => $order->status, 'channel' => $order->channel, 'order_type' => $order->order_type,
+            'delivery_status' => $order->delivery_status, 'service_type' => $order->service_type, 'dining_table_id' => $order->dining_table_id,
             'table' => $table ? ['name' => $table->name, 'name_bn' => $table->name_bn, 'area' => $table->diningArea?->name] : null,
             'guest_count' => (int) $order->guest_count, 'customer_id' => $order->customer_id,
             'customer_name' => $order->customer_name, 'customer_phone' => $order->customer_phone, 'customer_address' => $order->customer_address,
@@ -382,9 +386,9 @@ class RestaurantPosService
             'kitchen_tracking' => $activeItems->contains(fn (OrderItem $item): bool => in_array($item->kitchen_status, ['queued', 'preparing', 'ready', 'served'], true)),
             'approval_status'=>$managed?$order->approval_status:null,'posting_status'=>$order->posting_status,
             'can_edit' => $draftEditable, 'can_cancel'=>$canCancel,
-            'can_send' => $active && ($order->status==='confirmed' || ($draftEditable && !$requiresApproval)) && $workflow['kitchen_mode'] !== 'off' && $unsentItems->isNotEmpty()
+            'can_send' => $active && $order->delivery_status==='pending' && ($order->status==='confirmed' || ($draftEditable && !$requiresApproval)) && $workflow['kitchen_mode'] !== 'off' && $unsentItems->isNotEmpty()
                 && ! $unsentItems->contains(fn (OrderItem $item): bool => (float) $item->returned_quantity > 0),
-            'can_serve' => $active && $activeItems->contains('kitchen_status', 'ready'),
+            'can_serve' => $active && $order->delivery_status==='pending' && $activeItems->contains('kitchen_status', 'ready'),
             'can_close' => ! $order->restaurant_closed_at && $order->status === 'confirmed'
                 && ($order->service_type !== 'dine_in' || $workflow['kitchen_mode'] !== 'required'
                     || ($activeItems->isNotEmpty() && $activeItems->every(fn (OrderItem $item): bool => $item->kitchen_status === 'served'))),
@@ -483,7 +487,7 @@ class RestaurantPosService
                 || (int)$table->diningArea->branch_id!==(int)$table->branch_id || ! $table->diningArea->is_active || $table->diningArea->approval_status !== 'Approved' || $guests > (int) $table->capacity) {
                 $this->fail('dining_table_id', t('Select an available table with enough seats.', 'প্রয়োজনীয় আসনসহ একটি চালু টেবিল নির্বাচন করুন।'));
             }
-            $occupied = Order::where('business_id', $business->id)->where('channel', 'restaurant')->where('dining_table_id', $tableId)
+            $occupied = Order::where('business_id', $business->id)->where('order_type', 'restaurant')->where('dining_table_id', $tableId)
                 ->whereIn('status', ['draft', 'confirmed'])->whereNull('restaurant_closed_at')
                 ->when($order, fn ($query) => $query->where('id', '!=', $order->id))->exists();
             $reserved = Reservation::where('business_id', $business->id)->where('dining_table_id', $tableId)

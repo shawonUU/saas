@@ -1,0 +1,8 @@
+<?php $__env->startSection('title',t('Buy again','আবার কিনুন')); ?>
+<?php $__env->startSection('account_heading',t('Buy again','আবার কিনুন')); ?>
+<?php $__env->startSection('account_content'); ?>
+<div class="ec-card"><h2><?php echo e($record->order_no); ?></h2><p><?php echo e(t('Select products to purchase again. Current prices and availability apply.','আবার কেনার জন্য পণ্য বেছে নিন। বর্তমান মূল্য ও স্টক প্রযোজ্য।')); ?></p></div>
+<?php $__currentLoopData = $items; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php $product=$products->first(fn($p)=>$p->variants->contains('id',$item->variant_id)); ?><div class="ec-card ec-row"><div><strong><?php echo e($item->name); ?></strong><p><?php echo e(t('Previous quantity','আগের পরিমাণ')); ?>: <?php echo e($item->quantity+0); ?></p></div><?php if($product): ?><a class="ec-btn" href="<?php echo e(route('business.customer.product',['product'=>$product->id])); ?>"><?php echo e(t('Choose product','পণ্য বেছে নিন')); ?></a><?php else: ?><span><?php echo e(t('Unavailable','অনুপলব্ধ')); ?></span><?php endif; ?></div><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('public.business.public.ecommerce.account.shell', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\public\ecommerce\account\reorder.blade.php ENDPATH**/ ?>

@@ -1,0 +1,78 @@
+<?php $__env->startSection('content'); ?>
+<div class="ret-page listui-page">
+<?php echo $__env->make('public.business.admin.retail._styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('public.business.admin.shared.list-ui.styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('public.business.admin.sales.orders.partials.styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('public.business.admin.sidebar', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div>
+<main class="workspace-content">
+ <div class="ret-title"><div><button type="button" class="ret-btn alt ret-mobile-nav" data-ws-sidebar-toggle aria-label="<?php echo e(t('Open menu','মেনু খুলুন')); ?>">☰</button><h1><?php echo e($title); ?></h1><p><?php echo e($onlineOnly?t('Orders placed through your online store.','আপনার অনলাইন স্টোর থেকে আসা অর্ডার।'):t('Create, prepare and hand over orders from one workspace.','এক জায়গা থেকে অর্ডার তৈরি, প্রস্তুত ও হস্তান্তর করুন।')); ?></p></div></div>
+ <?php echo $__env->make('public.business.admin.sales.orders.partials.navigation', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+ <?php if($errors->any()): ?><div class="ret-error" role="alert"><?php echo e($errors->first()); ?></div><?php endif; ?>
+ <?php
+  $value=fn($key)=>is_scalar(request($key))?(string)request($key):'';
+  $statusLabels=['draft'=>t('Awaiting confirmation','নিশ্চিত হওয়ার অপেক্ষায়'),'confirmed'=>t('Confirmed','নিশ্চিত'),'cancelled'=>t('Cancelled','বাতিল'),'returned'=>t('Returned','রিটার্ন')];
+  $typeLabels=['standard'=>t('Order','অর্ডার'),'retail_pos'=>t('Retail POS','রিটেইল পস'),'restaurant'=>t('Restaurant POS','রেস্টুরেন্ট পস')];
+  $serviceLabels=['counter'=>t('Counter','কাউন্টার'),'takeaway'=>t('Takeaway','টেকঅ্যাওয়ে'),'delivery'=>t('Delivery','ডেলিভারি'),'dine_in'=>t('Dine-in','ডাইন-ইন')];
+  $kitchenLabels=['not_sent'=>t('Not sent','পাঠানো হয়নি'),'queued'=>t('Queued','অপেক্ষমাণ'),'preparing'=>t('Preparing','প্রস্তুত হচ্ছে'),'ready'=>t('Ready','প্রস্তুত'),'served'=>t('Handed over','হস্তান্তর হয়েছে'),'mixed'=>t('Partly prepared','আংশিক প্রস্তুত')];
+  $extraFilters=[
+   'kind'=>[t('Order type','অর্ডারের ধরন'),$typeLabels],
+   'service'=>[t('Fulfillment','সরবরাহের ধরন'),$serviceLabels],
+   'kitchen'=>[t('Kitchen','কিচেন'),array_diff_key($kitchenLabels,['mixed'=>true])],
+   'approval'=>[t('Approval','অনুমোদন'),['Pending'=>t('Pending','অপেক্ষমাণ'),'Approved'=>t('Approved','অনুমোদিত'),'Rejected'=>t('Rejected','প্রত্যাখ্যাত'),'Cancelled'=>t('Cancelled','বাতিল')]],
+   'delivery'=>[t('Delivery status','ডেলিভারির অবস্থা'),$deliveryLabels],
+  ];
+  if($onlineOnly)$extraFilters['confirmation']=[t('Confirmation','নিশ্চিতকরণ'),['pending'=>t('Awaiting confirmation','নিশ্চিত হয়নি'),'confirmed'=>t('Confirmed','নিশ্চিত')]];
+  $extraOpen=collect(array_keys($extraFilters))->contains(fn($field)=>$value($field)!=='')||$value('from')!==''||$value('to')!=='';
+ ?>
+ <form method="GET" class="order-filter">
+  <div class="order-filter-main">
+   <div class="ret-field order-search"><label for="order-search"><?php echo e(t('Search orders','অর্ডার খুঁজুন')); ?></label><input id="order-search" class="ret-input" name="q" type="search" maxlength="100" value="<?php echo e($value('q')); ?>" placeholder="<?php echo e(t('Order number, name or phone','অর্ডার নম্বর, নাম বা ফোন')); ?>"></div>
+   <?php if (! ($onlineOnly)): ?><div class="ret-field"><label for="order-source"><?php echo e(t('Channel','চ্যানেল')); ?></label><select class="ret-input" name="source" id="order-source"><option value=""><?php echo e(t('All channels','সব চ্যানেল')); ?></option><option value="online" <?php if($value('source')==='online'): echo 'selected'; endif; ?>><?php echo e(t('Online','অনলাইন')); ?></option><option value="admin" <?php if($value('source')==='admin'): echo 'selected'; endif; ?>><?php echo e(t('Admin','অ্যাডমিন')); ?></option></select></div><?php endif; ?>
+   <div class="ret-field"><label for="order-state"><?php echo e(t('Order status','অর্ডারের অবস্থা')); ?></label><select class="ret-input" name="state" id="order-state"><option value=""><?php echo e(t('All statuses','সব অবস্থা')); ?></option><?php $__currentLoopData = $statusLabels; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key=>$label): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($key); ?>" <?php if($value('state')===$key): echo 'selected'; endif; ?>><?php echo e($label); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></select></div>
+   <div class="ret-field"><label for="order-payment"><?php echo e(t('Payment','পেমেন্ট')); ?></label><select class="ret-input" name="payment" id="order-payment"><option value=""><?php echo e(t('All payments','সব পেমেন্ট')); ?></option><?php $__currentLoopData = ['unpaid'=>t('Unpaid','অপরিশোধিত'),'partial'=>t('Part paid','আংশিক পরিশোধিত'),'paid'=>t('Paid','পরিশোধিত')]; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key=>$label): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($key); ?>" <?php if($value('payment')===$key): echo 'selected'; endif; ?>><?php echo e($label); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></select></div>
+   <div class="order-filter-buttons"><button class="ret-btn" type="submit"><?php echo e(t('Filter','ফিল্টার')); ?></button><a class="ret-btn alt" href="<?php echo e(url()->current()); ?>"><?php echo e(t('Reset','রিসেট')); ?></a></div>
+  </div>
+  <details class="order-filter-more" <?php if($extraOpen): ?> open <?php endif; ?>><summary><?php echo e(t('More filters','আরও ফিল্টার')); ?></summary><div class="order-filter-extra">
+   <?php $__currentLoopData = $extraFilters; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $name=>[$label,$choices]): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><div class="ret-field"><label for="order-filter-<?php echo e($name); ?>"><?php echo e($label); ?></label><select class="ret-input" name="<?php echo e($name); ?>" id="order-filter-<?php echo e($name); ?>"><option value=""><?php echo e(t('All','সব')); ?></option><?php $__currentLoopData = $choices; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key=>$choice): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($key); ?>" <?php if($value($name)===$key): echo 'selected'; endif; ?>><?php echo e($choice); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></select></div><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+   <div class="ret-field"><label for="order-from"><?php echo e(t('From date','শুরু তারিখ')); ?></label><input class="ret-input" type="date" id="order-from" name="from" value="<?php echo e($value('from')); ?>"></div><div class="ret-field"><label for="order-to"><?php echo e(t('To date','শেষ তারিখ')); ?></label><input class="ret-input" type="date" id="order-to" name="to" value="<?php echo e($value('to')); ?>"></div>
+  </div></details>
+ </form>
+ <section class="cfg-panel" data-listui-root>
+  <div class="order-list-toolbar"><strong><?php echo e(number_format($records->total())); ?> <?php echo e(t('orders','টি অর্ডার')); ?></strong><div class="order-list-tools">
+   <form method="GET"><?php $__currentLoopData = request()->except(['per_page','page','export']); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $name=>$val): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(is_scalar($val)): ?><input type="hidden" name="<?php echo e($name); ?>" value="<?php echo e($val); ?>"><?php endif; ?> <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><select name="per_page" class="ret-input" aria-label="<?php echo e(t('Rows per page','প্রতি পৃষ্ঠায় সারি')); ?>" onchange="this.form.requestSubmit()"><?php $__currentLoopData = [10,15,25,50,100]; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $n): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($n); ?>" <?php if((int)request('per_page',15)===$n): echo 'selected'; endif; ?>><?php echo e($n); ?> <?php echo e(t('rows','সারি')); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></select></form>
+   <a class="ret-btn alt" href="<?php echo e(request()->fullUrlWithQuery(['export'=>'excel','page'=>null])); ?>">Excel</a><a class="ret-btn alt" href="<?php echo e(request()->fullUrlWithQuery(['export'=>'pdf','page'=>null])); ?>">PDF</a>
+  </div></div>
+  <div class="cfg-table-scroll listui-table-scroll"><table class="cfg-table order-table"><thead><tr>
+   <?php $__currentLoopData = ['order_no'=>t('Order','অর্ডার'),'customer_name'=>t('Customer','গ্রাহক'),'total'=>t('Amount','পরিমাণ'),'status'=>t('Progress','অগ্রগতি'),'delivery_status'=>t('Fulfillment','সরবরাহ'),'created_at'=>t('Created','তৈরির সময়')]; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $field=>$label): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><th <?php if($field==='total'): ?> class="order-money" <?php endif; ?>><a href="<?php echo e(request()->fullUrlWithQuery(['sort'=>$field,'dir'=>$value('sort')===$field&&$value('dir')==='asc'?'desc':'asc','page'=>1])); ?>"><?php echo e($label); ?></a></th><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+   <th data-admin-actions><?php echo e(t('Actions','অ্যাকশন')); ?></th>
+  </tr></thead><tbody>
+  <?php $__empty_1 = true; $__currentLoopData = $records; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $order): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+   <?php
+    $kitchen=\App\Services\Public\Business\Admin\Sales\Orders\OrderWorkspace::kitchenLabel($kitchenByOrder[$order->id]??[]);
+    $due=$order->status==='cancelled'?0:max(0,round((float)$order->total-(float)$order->paid-(float)$order->credited,2));
+    $payment=$due<=0?'paid':((float)$order->paid>0?'partial':'unpaid');
+    $service=$order->service_type?:($order->channel==='online'?'delivery':'counter');
+    $shipment=$shipments[$order->id]??null;
+    $posted=$order->posting_status==='posted'||($order->posting_status===null&&$order->approval_input===null&&$order->status==='confirmed');
+   ?>
+   <tr data-audit-table="orders" data-audit-id="<?php echo e($order->id); ?>">
+    <td class="order-number"><strong><?php if($canOrders): ?><a href="<?php echo e(route('business.admin.sales.orders.show',['order'=>$order->id])); ?>"><?php echo e($order->order_no); ?></a><?php else: ?><?php echo e($order->order_no); ?><?php endif; ?></strong><div class="order-stack"><span class="order-chip <?php echo e($order->channel==='online'?'blue':''); ?>"><?php echo e($order->channel==='online'?t('Online','অনলাইন'):t('Admin','অ্যাডমিন')); ?></span><?php if($order->order_type!=='standard'): ?><span class="order-chip"><?php echo e($typeLabels[$order->order_type]??$typeLabels['standard']); ?></span><?php endif; ?></div>
+     <div class="order-mobile-summary"><strong><?php echo e($order->customer_name?:t('Walk-in customer','সাধারণ ক্রেতা')); ?></strong><?php if($order->customer_phone): ?><span><?php echo e($order->customer_phone); ?></span><?php endif; ?><span><?php echo e(t('Total','মোট')); ?> <strong><?php echo e(number_format((float)$order->total,2)); ?></strong><?php if($order->status!=='cancelled'): ?> · <?php echo e($payment==='paid'?($order->credited>0?t('Settled','সমন্বিত'):t('Paid','পরিশোধিত')):t('Due','বকেয়া').' '.number_format($due,2)); ?><?php endif; ?></span><span><?php echo e($statusLabels[$order->status]??t('In progress','চলমান')); ?> · <?php echo e($service==='delivery'?($deliveryLabels[$order->delivery_status]??'—'):($serviceLabels[$service]??'—')); ?></span><?php if($kitchen!=='not_sent'): ?><span><?php echo e(t('Kitchen','কিচেন')); ?>: <?php echo e($kitchenLabels[$kitchen]); ?></span><?php endif; ?></div>
+    </td>
+    <td class="order-customer"><?php echo e($order->customer_name?:t('Walk-in customer','সাধারণ ক্রেতা')); ?><?php if($order->customer_phone): ?><span class="order-muted"><?php echo e($order->customer_phone); ?></span><?php endif; ?></td>
+    <td class="order-money"><strong><?php echo e(number_format((float)$order->total,2)); ?></strong><?php if($order->status!=='cancelled'): ?><span class="order-muted"><?php echo e($payment==='paid'?($order->credited>0?t('Settled','সমন্বিত'):t('Paid','পরিশোধিত')):t('Due','বকেয়া').' '.number_format($due,2)); ?></span><?php endif; ?></td>
+    <td><span class="order-chip <?php echo e(in_array($order->status,['cancelled','returned'],true)?'bad':($posted?'good':'wait')); ?>"><?php echo e($statusLabels[$order->status]??t('In progress','চলমান')); ?></span><?php if(!$posted&&$order->status!=='cancelled'): ?><span class="order-muted"><?php echo $__env->make('portals.partials.approval-status',['approvalRecord'=>$order], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></span><?php endif; ?> <?php if($kitchen!=='not_sent'): ?><span class="order-muted"><?php echo e(t('Kitchen','কিচেন')); ?>: <?php echo e($kitchenLabels[$kitchen]); ?></span><?php endif; ?></td>
+    <td><span><?php echo e($serviceLabels[$service]??'—'); ?></span><?php if($service==='delivery'): ?><span class="order-muted"><?php echo e($deliveryLabels[$order->delivery_status]??'—'); ?></span><?php if($shipment): ?><span class="order-muted"><?php echo e(ucfirst($shipment->provider)); ?> · <?php echo e($shipment->consignment_id?:t('Booking','বুকিং')); ?></span><?php endif; ?> <?php endif; ?></td>
+    <td class="order-date"><?php echo e($order->created_at?->format('d M Y')); ?><span class="order-muted"><?php echo e($order->created_at?->format('h:i A')); ?></span></td>
+    <td class="order-action-cell"><?php echo $__env->make('public.business.admin.sales.orders.partials.actions',['detailPage'=>false], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></td>
+   </tr>
+  <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><tr><td colspan="7" class="order-empty"><strong><?php echo e(t('No orders found','কোনো অর্ডার পাওয়া যায়নি')); ?></strong><span class="order-muted"><?php echo e(t('Try another filter or create your first order.','অন্য ফিল্টার দিয়ে দেখুন অথবা প্রথম অর্ডার তৈরি করুন।')); ?></span></td></tr><?php endif; ?>
+  </tbody></table></div>
+  <?php echo $__env->make('public.business.admin.shared.list-ui.pagination',['paginator'=>$records], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+ </section>
+</main></div>
+<?php echo $__env->make('public.business.admin.shared.list-ui.scripts', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('public.business.admin.sales.orders.partials.scripts', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('public.business.admin.layout', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\admin\sales\orders\index.blade.php ENDPATH**/ ?>

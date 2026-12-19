@@ -7,6 +7,15 @@ use Illuminate\Support\Facades\DB;
 /** Resolve a Business Admin route to the existing global Module > Menu > Child Menu tree. */
 class ApprovalScopeResolver
 {
+    // Credential/reset-token and session operations are not business document postings.
+    // Keep exact route names: authorization/user management writes still need approval scopes.
+    private const AUTHENTICATION_WRITES = [
+        'business.admin.password.email',
+        'business.admin.password.update',
+        'business.admin.login.post',
+        'business.admin.logout',
+    ];
+
     public function forRequest(Request $request): ?array
     {
         $name = (string) $request->route()?->getName();
@@ -42,6 +51,8 @@ class ApprovalScopeResolver
 
     public function action(string $routeName, string $method): ?string
     {
+        if (in_array($routeName, self::AUTHENTICATION_WRITES, true)) return null;
+        if (in_array($routeName, \App\Services\Public\Business\Admin\Settings\Subscription\SubscriptionRoutes::writes(), true)) return null;
         $tokens = explode('.', $routeName);
         $last = strtolower((string)end($tokens));
         if (in_array($last, ['quote','preview','estimate','search','validate','index','show','tables','options','receipt','kot','export'], true)) return null;

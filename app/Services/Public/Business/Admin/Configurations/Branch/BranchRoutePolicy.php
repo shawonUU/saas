@@ -2,6 +2,7 @@
 namespace App\Services\Public\Business\Admin\Configurations\Branch;
 
 use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
+use App\Services\Public\Business\Admin\Settings\Subscription\SubscriptionRoutes;
 
 /** Explicit route allowlist shared by runtime and branch:verify. Unknown routes stay primary-only. */
 final class BranchRoutePolicy
@@ -10,6 +11,7 @@ final class BranchRoutePolicy
     {
         $scoped=in_array($name,[
             'business.admin.inventory.stock-in.index','business.admin.inventory.stock-in.store',
+            'business.admin.inventory.po-receive.index','business.admin.inventory.po-receive.show','business.admin.inventory.po-receive.store',
             'business.admin.inventory.stock.stock-report.index','business.admin.inventory.stock.stock-ledger.index','business.admin.inventory.stock.low-stock.index',
             'business.admin.inventory.movements.stock-transfer.index','business.admin.inventory.movements.stock-transfer.store','business.admin.inventory.movements.stock-adjustment.index','business.admin.inventory.movements.stock-adjustment.store','business.admin.inventory.movements.wastage.index','business.admin.inventory.movements.wastage.store'],true);
         $scoped=$scoped||in_array($name,[
@@ -17,6 +19,9 @@ final class BranchRoutePolicy
             'business.admin.purchase.receiving.index','business.admin.purchase.receiving.create','business.admin.purchase.receiving.store',
             'business.admin.finance.expenses.expense-list.index','business.admin.finance.expenses.new-expense.store'],true);
         $scoped=$scoped||in_array($name,[
+            'business.admin.sales.create-order.index','business.admin.sales.create-order.store','business.admin.sales.online-orders.index',
+            'business.admin.sales.orders.send-kot','business.admin.sales.orders.kot','business.admin.sales.orders.ready-delivery',
+            'business.admin.sales.orders.print',
             'business.admin.sales.orders.index','business.admin.sales.orders.create','business.admin.sales.orders.store','business.admin.sales.orders.show','business.admin.sales.orders.cancel',
             'business.admin.sales.retail-pos.index','business.admin.sales.retail-pos.quote','business.admin.sales.retail-pos.store','business.admin.sales.retail-pos.receipt',
             'business.admin.sales.returns.index','business.admin.sales.returns.create','business.admin.sales.returns.store','business.admin.sales.returns.refund','business.admin.sales.reports.sales-summary.index',
@@ -26,8 +31,11 @@ final class BranchRoutePolicy
             'business.admin.configurations.dining-areas.index','business.admin.configurations.dining-areas.store','business.admin.configurations.dining-areas.update','business.admin.configurations.dining-areas.destroy',
             'business.admin.configurations.tables.index','business.admin.configurations.tables.store','business.admin.configurations.tables.update','business.admin.configurations.tables.destroy',
             'business.admin.restaurant.dining.table-map.index','business.admin.restaurant.dining.reservations.index','business.admin.restaurant.dining.reservations.store','business.admin.restaurant.dining.reservations.update','business.admin.restaurant.dining.reservations.cancel'],true);
-        $restaurant=in_array($name,array_map(fn($suffix)=>'business.admin.sales.restaurant-pos.'.$suffix,['index','tables','quote','store','show','update','send','checkout','pay','close','cancel','void','serve','receipt','kot']),true)||in_array($name,array_map(fn($suffix)=>'business.admin.restaurant.kitchen-display.kitchen-tickets.'.$suffix,['index','data','update']),true);
+        $restaurant=in_array($name,array_map(fn($suffix)=>'business.admin.sales.restaurant-pos.'.$suffix,['index','tables','quote','store','show','update','send','checkout','pay','close','cancel','void','serve','receipt','kot']),true)||in_array($name,array_map(fn($suffix)=>'business.admin.restaurant.kitchen-display.kitchen-tickets.'.$suffix,['index','data','update','kot']),true);
         $scoped=$scoped||$restaurant||in_array($name,[
+            'business.admin.logistics.delivery.delivery-list.show','business.admin.logistics.delivery.delivery-list.print',
+            'business.admin.ecommerce.online-orders.fulfillment.show','business.admin.ecommerce.online-orders.fulfillment.print',
+            'business.admin.logistics.cod.cod-collection.index','business.admin.logistics.cod.cod-collection.store','business.admin.logistics.reports.delivery-report.index',
             'business.admin.ecommerce.online-orders.online-order-list.index','business.admin.ecommerce.online-orders.online-order-list.show','business.admin.ecommerce.online-orders.online-order-list.submit','business.admin.ecommerce.online-orders.online-order-list.cancellation.review',
             'business.admin.ecommerce.online-orders.return-requests.index','business.admin.ecommerce.online-orders.return-requests.review',
             'business.admin.ecommerce.online-orders.fulfillment.index','business.admin.ecommerce.online-orders.fulfillment.update','business.admin.logistics.delivery.delivery-list.index','business.admin.logistics.delivery.delivery-list.update',
@@ -54,7 +62,8 @@ final class BranchRoutePolicy
             'business.admin.settings.locations.warehouses.index','business.admin.settings.locations.warehouses.store','business.admin.settings.locations.warehouses.update',
             'business.admin.approval.approval-workflows.index','business.admin.approval.approval-workflows.store','business.admin.approval.approval-workflows.update',
             'business.admin.settings.audit.activity-logs.index','business.admin.settings.audit.activity-logs.record'],true)
-            || in_array($name, NotificationRoutes::managementWrites(), true);
+            || in_array($name, NotificationRoutes::managementWrites(), true)
+            || in_array($name, SubscriptionRoutes::all(), true);
         return $management?'management':($scoped?'scoped':($safe?'personal':'legacy-primary'));
     }
 }

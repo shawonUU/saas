@@ -72,7 +72,7 @@ class PosController extends Controller
     public function receipt(Request $r,Access $a,string $business,int $order)
     {
         $v=$a->check($r,'sales','retail-pos');$v['title']=t('Sale receipt','বিক্রয় রসিদ');
-        $v['order']=app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->where('channel','pos')->whereIn('status',['confirmed','returned','cancelled'])->where(fn($q)=>$q->whereNull('posting_status')->orWhere('posting_status','posted'))->with('items')->findOrFail($order);
+        $v['order']=app(\App\Services\Public\Business\Admin\Configurations\Branch\SalesLocation::class)->scope(Order::query(),$v['business'],$v['user'])->where('order_type','retail_pos')->whereIn('status',['confirmed','returned','cancelled'])->where(fn($q)=>$q->whereNull('posting_status')->orWhere('posting_status','posted'))->with('items')->findOrFail($order);
         $v['receiptBranch']=DB::table('branches')->where('business_id',$v['business']->id)->where('id',$v['order']->branch_id)->value('name');
         $v['receiptWarehouse']=DB::table('warehouses')->where('business_id',$v['business']->id)->where('id',$v['order']->warehouse_id)->value('name');
         return view('public.business.admin.retail.pos.receipt',$v);

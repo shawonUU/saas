@@ -16,4 +16,17 @@ class ApprovalScopeActionTest extends TestCase
         $this->assertNull($resolver->action('business.admin.sales.retail-pos.quote','POST'));
         $this->assertNull($resolver->action('business.admin.configurations.customers.index','GET'));
     }
+
+    public function test_only_exact_authentication_writes_are_excluded_from_document_approval(): void
+    {
+        $resolver = new ApprovalScopeResolver();
+        foreach (['password.email', 'password.update', 'login.post', 'logout'] as $suffix) {
+            $this->assertNull($resolver->action('business.admin.'.$suffix, 'POST'));
+        }
+        $this->assertSame('create', $resolver->action('business.admin.authorization.users.store', 'POST'));
+        $this->assertSame('update', $resolver->action('business.admin.authorization.users.password.update', 'POST'));
+        $this->assertSame('create', $resolver->action('business.admin.sales.quotations.store', 'POST'));
+        $this->assertSame('update', $resolver->action('business.admin.sales.quotations.convert', 'POST'));
+        $this->assertSame('create', $resolver->action('business.admin.sales.unknown.store', 'POST'));
+    }
 }

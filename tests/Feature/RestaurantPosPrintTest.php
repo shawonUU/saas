@@ -88,7 +88,7 @@ class RestaurantPosPrintTest extends TestCase
     {
         $product = Product::create(['business_id' => $business->id, 'name' => 'Soup <strong>special</strong>', 'sku' => 'SOUP', 'price' => 120, 'cost' => 40, 'track_stock' => false]);
         $variant = Variant::create(['business_id' => $business->id, 'product_id' => $product->id, 'sku' => 'SOUP-1', 'price' => 120, 'cost' => 40, 'stock' => 0]);
-        $order = Order::create(['business_id' => $business->id, 'order_no' => 'SO-PRINT', 'channel' => 'restaurant', 'service_type' => 'takeaway', 'status' => 'draft', 'subtotal' => 240, 'total' => 240, 'restaurant_version' => 1]);
+        $order = Order::create(['business_id' => $business->id, 'order_no' => 'SO-PRINT', 'channel' => 'admin', 'order_type' => 'restaurant', 'service_type' => 'takeaway', 'status' => 'draft', 'subtotal' => 240, 'total' => 240, 'restaurant_version' => 1]);
         $order->items()->create(['business_id' => $business->id, 'variant_id' => $variant->id, 'name' => $product->name, 'quantity' => 2, 'price' => 120, 'cost' => 40, 'line_total' => 240, 'kitchen_status' => 'draft']);
 
         return $order;

@@ -33,9 +33,14 @@ Route::domain('admin.'.$domain)->middleware(['portal.auth:authority','auth.sessi
             Route::prefix('subscriptions')->name('subscriptions.')->group(function () {
                 require __DIR__.'/Businesses/Subscriptions/Plans/routes.php';
                 require __DIR__.'/Businesses/Subscriptions/Assignments/routes.php';
+                require __DIR__.'/Businesses/Subscriptions/PaymentMethods/routes.php';
+                require __DIR__.'/Businesses/Subscriptions/Payments/routes.php';
             });
             Route::prefix('business-access')->name('access-control.')->group(function () {
                 require __DIR__.'/Businesses/AccessControl/routes.php';
             });
         });
     });
+
+// The gateway validates payments server-side; its callback does not require a portal session.
+require __DIR__.'/../Payments/Subscription/routes.php';

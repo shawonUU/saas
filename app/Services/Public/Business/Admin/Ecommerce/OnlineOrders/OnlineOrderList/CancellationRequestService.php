@@ -1,16 +1,45 @@
 <?php
+
 namespace App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\OnlineOrderList;
-use App\Services\Public\Business\Admin\Sales\Orders\CancelSale;
+
 use App\Models\Business;
-use App\Models\Public\Business\Admin\Sales\Orders\Order;
+use App\Models\BusinessUser;
 use App\Models\Ecommerce\CancellationRequest;
-use App\Models\Retail\CourierShipment;
+use App\Models\Public\Business\Admin\Sales\Orders\Order;
+use App\Services\Public\Business\Admin\Sales\Orders\CancelSale;
 use Illuminate\Support\Facades\DB;
-class CancellationRequestService {
- public function eligible(Order $o):bool {return !$o->deleted_at && ($o->posting_status===null||($o->posting_status==='posted'&&$o->approval_status==='Approved')) && $o->status==='confirmed' && (float)$o->paid<=0 && (float)$o->credited<=0 && $o->delivery_status==='pending' && !CourierShipment::where('business_id',$o->business_id)->where('order_id',$o->id)->exists();}
- public function submit(Business $b,int $customer,int $id,string $reason):void {DB::transaction(function()use($b,$customer,$id,$reason){Business::whereKey($b->id)->lockForUpdate()->firstOrFail();$o=Order::where('business_id',$b->id)->where('customer_id',$customer)->where('channel','online')->lockForUpdate()->findOrFail($id);abort_unless($this->eligible($o),422,t('This order cannot be cancelled online.','এই অর্ডার অনলাইনে বাতিল করা যাবে না।'));abort_if(CancellationRequest::where('business_id',$b->id)->where('order_id',$id)->where('status','pending')->exists(),422,t('Request already pending.','অনুরোধ অপেক্ষমাণ আছে।'));CancellationRequest::create(['business_id'=>$b->id,'customer_id'=>$customer,'order_id'=>$id,'reason'=>$reason]);});}
- public function review(Business $b,int $id,int $admin,array $data,CancelSale $cancel):void {
- $actor=\App\Models\BusinessUser::where('business_id',$b->id)->findOrFail($admin);
- app(OnlineCancellationApprovalService::class)->reviewCustomerRequest($b,$actor,$id,$data);
- }
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class CancellationRequestService
+{
+    public function eligible(Order $order,?Business $business=null): bool
+    {
+        if($order->channel!=='online'||$order->approval_status!=='Approved')return false;
+        $business??=Business::find($order->business_id);
+        if(!$business)return false;
+        try{app(CancelSale::class)->validate($business,$order);return true;}
+        catch(ValidationException){return false;}
+    }
+
+    public function submit(Business $business,int $customer,int $id,string $reason): void
+    {
+        $reason=Validator::make(['reason'=>trim($reason)],['reason'=>'required|string|max:255'])->validate()['reason'];
+        DB::transaction(function()use($business,$customer,$id,$reason){
+            Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
+            $order=Order::where('business_id',$business->id)->where('customer_id',$customer)->where('channel','online')
+                ->whereNull('deleted_at')->lockForUpdate()->findOrFail($id);
+            if(!$this->eligible($order,$business))throw ValidationException::withMessages(['order'=>t('This order cannot be cancelled online. Please contact the store.','এই অর্ডার অনলাইনে বাতিল করা যাবে না। স্টোরের সঙ্গে যোগাযোগ করুন।')]);
+            if(CancellationRequest::where('business_id',$business->id)->where('order_id',$id)->whereNull('deleted_at')->where('status','pending')->exists()){
+                throw ValidationException::withMessages(['order'=>t('A cancellation request is already pending.','বাতিলের একটি অনুরোধ অপেক্ষমাণ আছে।')]);
+            }
+            CancellationRequest::create(['business_id'=>$business->id,'customer_id'=>$customer,'order_id'=>$id,'reason'=>$reason]);
+        });
+    }
+
+    public function review(Business $business,int $id,int $admin,array $data,CancelSale $cancel): void
+    {
+        $actor=BusinessUser::where('business_id',$business->id)->findOrFail($admin);
+        app(OnlineCancellationApprovalService::class)->reviewCustomerRequest($business,$actor,$id,$data);
+    }
 }

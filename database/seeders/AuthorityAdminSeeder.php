@@ -24,7 +24,9 @@ class AuthorityAdminSeeder extends Seeder
             ['categories','Business Categories','বিজনেস ক্যাটাগরি','authority.admin.businesses.categories.index',[]],
             ['subscriptions','Subscriptions','সাবস্ক্রিপশন',null,[
                 ['plans','Plans','প্ল্যান','authority.admin.businesses.subscriptions.plans.index'],
-                ['assignments','Assignments','বরাদ্দ','authority.admin.businesses.subscriptions.assignments.index']
+                ['assignments','Assignments','বরাদ্দ','authority.admin.businesses.subscriptions.assignments.index'],
+                ['payment-methods','Payment Methods','পেমেন্ট পদ্ধতি','authority.admin.businesses.subscriptions.payment-methods.index'],
+                ['payments','Subscription Payments','সাবস্ক্রিপশন পেমেন্ট','authority.admin.businesses.subscriptions.payments.index']
             ]],
             ['business-access','Business Access','বিজনেস অ্যাক্সেস',null,[
                 ['category-access','Category Access','ক্যাটাগরি অ্যাক্সেস','authority.access.index'],
@@ -88,6 +90,8 @@ class AuthorityAdminSeeder extends Seeder
                 'business.approve'=>['Approve business','বিজনেস অনুমোদন'],
                 'business.suspend'=>['Suspend business','বিজনেস বন্ধ'],
                 'subscription.assign'=>['Assign subscriptions','সাবস্ক্রিপশন বরাদ্দ'],
+                'subscription.payment.manage'=>['Review subscription payments','সাবস্ক্রিপশন পেমেন্ট যাচাই'],
+                'subscription.payment-method.manage'=>['Manage subscription payment methods','সাবস্ক্রিপশন পেমেন্ট পদ্ধতি পরিচালনা'],
                 'business.access.override'=>['Override business access','বিজনেস অ্যাক্সেস ওভাররাইড'],
                 'authority.user.manage'=>['Manage authority users','অথরিটি ইউজার পরিচালনা'],
                 'authority.access.manage'=>['Manage authority access','অথরিটি অ্যাক্সেস পরিচালনা']

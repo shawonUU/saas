@@ -19,12 +19,12 @@ class RetailAccountingFlowTest extends TestCase {
  use RefreshDatabase;
  private function shop(string $domain):Business {
   $user=User::create(['name'=>'Owner','email'=>$domain.'@example.test','approval_status'=>'Approved']);
-  $category=BusinessCategory::create(['slug'=>'retail-'.$domain,'name'=>'Retail','approval_status'=>'Approved']);
+  $category=BusinessCategory::firstOrCreate(['slug'=>'retail'],['name'=>'Retail','approval_status'=>'Approved']);
   return Business::create(['owner_id'=>$user->id,'category_id'=>$category->id,'name'=>'Shop '.$domain,'domain'=>$domain,'approval_status'=>'Approved']);
  }
  private function variant(Business $b,string $sku):Variant {
-  $product=Product::create(['business_id'=>$b->id,'name'=>'Test Item','sku'=>$sku,'price'=>100,'cost'=>60,'track_stock'=>true]);
-  $variant=Variant::create(['business_id'=>$b->id,'product_id'=>$product->id,'sku'=>$sku.'-default','price'=>100,'cost'=>60,'stock'=>0]);
+  $product=Product::create(['business_id'=>$b->id,'name'=>'Test Item','sku'=>$sku,'price'=>100,'cost'=>60,'track_stock'=>true,'approval_status'=>'Approved']);
+  $variant=Variant::create(['business_id'=>$b->id,'product_id'=>$product->id,'sku'=>$sku.'-default','price'=>100,'cost'=>60,'stock'=>0,'approval_status'=>'Approved']);
   DB::transaction(function()use($b,$variant){app(Inventory::class)->move($b,$variant,10,'opening',60,'opening',$variant->id);app(Accounting::class)->post($b,'opening',$variant->id,'Initial Stock',['1300'=>[600,0],'3000'=>[0,600]]);});
   return $variant;
  }

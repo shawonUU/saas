@@ -14,6 +14,7 @@ class ApprovalActionRegistry
     public const PO = 'purchase.order.submit';
     public const GRN = 'purchase.receiving.post';
     public const STOCK_IN = 'inventory.stock-in.post';
+    public const PO_RECEIVE = 'inventory.po-receive.post';
     public const TRANSFER = 'inventory.stock-transfer.post';
     public const ADJUSTMENT = 'inventory.stock-adjustment.post';
     public const PRODUCTION = 'restaurant.production.post';
@@ -54,11 +55,22 @@ class ApprovalActionRegistry
         'business.admin.logistics.courier.courier-booking.book',
     ];
     public const SALES_ROUTES = [
+        'business.admin.sales.create-order.store',
         'business.admin.sales.orders.store',
         'business.admin.sales.retail-pos.store',
         'business.admin.sales.returns.store',
         'business.admin.sales.orders.cancel',
         'business.admin.sales.returns.refund',
+        // Operational guards authorize the source order; they post no stock or money.
+        'business.admin.sales.orders.send-kot',
+        'business.admin.sales.orders.ready-delivery',
+        // COD uses the existing CUSTOMER_COLLECTION document approval service.
+        'business.admin.logistics.cod.cod-collection.store',
+        // Provider reconciliation must never be replayed through deferred HTTP approval.
+        'business.admin.logistics.courier.courier-booking.refresh',
+        'business.admin.logistics.courier.courier-booking.clear',
+        'business.admin.ecommerce.online-orders.fulfillment.courier.refresh',
+        'business.admin.ecommerce.online-orders.fulfillment.courier.clear',
     ];
     public const FINANCE_ROUTES = [
         'business.admin.finance.expenses.new-expense.store',
@@ -70,6 +82,7 @@ class ApprovalActionRegistry
     // Keep the Phase 1 constant stable for the historical migration.
     public const INVENTORY_ROUTES = [
         'business.admin.inventory.stock-in.store',
+        'business.admin.inventory.po-receive.store',
         'business.admin.inventory.movements.stock-transfer.store',
         'business.admin.inventory.movements.stock-adjustment.store',
         'business.admin.inventory.movements.wastage.store',
@@ -104,6 +117,7 @@ class ApprovalActionRegistry
             self::BRANCH_ACCESS => ['table'=>'branch_access_requests','module'=>'authorization','menu'=>'users','service'=>\App\Services\Public\Business\Admin\Configurations\Branch\BranchMembershipService::class],
             self::PO => ['table'=>'purchase_orders','module'=>'purchase','menu'=>'purchase-orders','service'=>PurchaseOrderService::class],
             self::GRN => ['table'=>'purchases','module'=>'purchase','menu'=>'receiving','service'=>Purchases::class],
+            self::PO_RECEIVE => ['table'=>'purchases','module'=>'inventory','menu'=>'po-receive','service'=>\App\Services\Public\Business\Admin\Inventory\PoReceive\PoReceiveService::class],
             self::STOCK_IN => ['table'=>'stock_in_receipts','module'=>'inventory','menu'=>'stock-in','service'=>\App\Services\Public\Business\Admin\Inventory\StockIn\StockInService::class],
             self::TRANSFER => ['table'=>'stock_transfers','module'=>'inventory','menu'=>'movements','child'=>'stock-transfer','service'=>\App\Services\Public\Business\Admin\Inventory\Movements\StockTransfer\StockTransferService::class],
             self::ADJUSTMENT => ['table'=>'stock_adjustments','module'=>'inventory','menu'=>'movements','child'=>'stock-adjustment','service'=>\App\Services\Public\Business\Admin\Inventory\Movements\StockAdjustment\StockAdjustmentService::class],
@@ -144,7 +158,7 @@ class ApprovalActionRegistry
     }
     public function actions(): array
     {
-        return array_merge([self::EMPLOYEE,self::ATTENDANCE,self::BRANCH_CATALOG,self::POS_SETTINGS,self::BRANCH_ACCESS,self::PO,self::GRN,self::STOCK_IN,self::TRANSFER,self::ADJUSTMENT,self::WASTAGE,self::PRODUCTION,self::EXPENSE,self::MANUAL_JOURNAL,self::BANK_TRANSFER,self::VENDOR_PAYMENT,self::CUSTOMER_COLLECTION,self::SALE,self::RETAIL_SALE,self::SALE_RETURN,self::SALE_CANCEL,self::SALE_REFUND,self::RESTAURANT_BILL,self::ONLINE_ORDER,self::ONLINE_RETURN,self::ONLINE_CANCEL,self::FULFILLMENT,self::LOGISTICS_DELIVERY,self::GATEWAY_SETTLEMENT],array_map(fn($slug)=>MasterDataRegistry::action($slug),array_keys(MasterDataRegistry::MODELS)),array_values(CatalogApprovalService::ACTIONS));
+        return array_merge([self::EMPLOYEE,self::ATTENDANCE,self::BRANCH_CATALOG,self::POS_SETTINGS,self::BRANCH_ACCESS,self::PO,self::GRN,self::PO_RECEIVE,self::STOCK_IN,self::TRANSFER,self::ADJUSTMENT,self::WASTAGE,self::PRODUCTION,self::EXPENSE,self::MANUAL_JOURNAL,self::BANK_TRANSFER,self::VENDOR_PAYMENT,self::CUSTOMER_COLLECTION,self::SALE,self::RETAIL_SALE,self::SALE_RETURN,self::SALE_CANCEL,self::SALE_REFUND,self::RESTAURANT_BILL,self::ONLINE_ORDER,self::ONLINE_RETURN,self::ONLINE_CANCEL,self::FULFILLMENT,self::LOGISTICS_DELIVERY,self::GATEWAY_SETTLEMENT],array_map(fn($slug)=>MasterDataRegistry::action($slug),array_keys(MasterDataRegistry::MODELS)),array_values(CatalogApprovalService::ACTIONS));
     }
     /** Read-only discovery: with no document facts, treat a conditional rule as potentially applicable. */
     public function configuredWorkflow(\App\Models\Business $business,string $action,?array $snapshot=null): ?object
@@ -169,7 +183,16 @@ class ApprovalActionRegistry
     {
         $this->scope($action); // enforce active registered scope at submission
         $primary=$this->configuredWorkflow($business,$action,$snapshot);
-        $alternate=match($action){self::ONLINE_RETURN=>self::SALE_RETURN,self::ONLINE_CANCEL=>self::SALE_CANCEL,self::FULFILLMENT=>self::LOGISTICS_DELIVERY,self::LOGISTICS_DELIVERY=>self::FULFILLMENT,default=>null};
+        $alternate=match($action){
+            self::PO_RECEIVE=>self::GRN,
+            // Both receive screens must honor the same policy for PO-backed receipts.
+            self::GRN=>!empty($snapshot['purchase_order_id']) ? self::PO_RECEIVE : null,
+            self::ONLINE_RETURN=>self::SALE_RETURN,
+            // Returned-to-origin parcels have no customer-delivered return request.
+            // Their Sales receipt still honors the online return policy and its approvers.
+            self::SALE_RETURN=>(($snapshot['order_channel']??null)==='online' && ($snapshot['delivery_status']??null)==='returned') ? self::ONLINE_RETURN : null,
+            self::ONLINE_CANCEL=>self::SALE_CANCEL,self::FULFILLMENT=>self::LOGISTICS_DELIVERY,self::LOGISTICS_DELIVERY=>self::FULFILLMENT,default=>null,
+        };
         $other=$alternate?$this->configuredWorkflow($business,$alternate,$snapshot):null;
         if($action===MasterDataRegistry::action('warehouse')){
             $legacy=DB::table('child_menus as c')->join('menus as n','n.id','=','c.menu_id')->join('modules as m','m.id','=','n.module_id')->where('m.slug','settings')->where('n.slug','locations')->where('c.slug','warehouses')->whereNull('c.deleted_at')->whereNull('n.deleted_at')->whereNull('m.deleted_at')->first(['m.id as module_id','n.id as menu_id','c.id as child_id']);

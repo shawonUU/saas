@@ -365,15 +365,15 @@ class RestaurantQuickSaleTest extends TestCase
     private function tenant(string $domain, bool $navigation = false): array
     {
         $owner = User::create(['name' => 'Owner', 'email' => $domain.'@test.local', 'approval_status' => 'Approved']);
-        $category = BusinessCategory::create(['name' => 'Restaurant', 'slug' => 'restaurant-'.$domain, 'approval_status' => 'Approved']);
+        $category = BusinessCategory::firstOrCreate(['slug' => 'restaurant'], ['name' => 'Restaurant', 'approval_status' => 'Approved']);
         $business = Business::create(['owner_id' => $owner->id, 'category_id' => $category->id, 'name' => $domain, 'domain' => $domain, 'approval_status' => 'Approved']);
         $role = BusinessRole::create(['business_id' => $business->id, 'name' => 'Owner', 'is_owner' => true, 'approval_status' => 'Approved']);
         $admin = BusinessUser::create(['user_id' => $owner->id, 'business_id' => $business->id, 'role_id' => $role->id, 'name' => 'Owner', 'email' => $owner->email, 'password' => 'secret-secret', 'approval_status' => 'Approved']);
         if ($navigation) {
             $module = Module::create(['name' => 'Sales', 'slug' => 'sales', 'approval_status' => 'Approved']);
             $menu = Menu::create(['module_id' => $module->id, 'name' => 'Restaurant POS', 'slug' => 'restaurant-pos', 'approval_status' => 'Approved']);
-            BusinessCategoryModule::create(['business_category_id' => $category->id, 'module_id' => $module->id, 'approval_status' => 'Approved']);
-            BusinessCategoryMenu::create(['business_category_id' => $category->id, 'menu_id' => $menu->id, 'approval_status' => 'Approved']);
+            BusinessCategoryModule::firstOrCreate(['business_category_id' => $category->id, 'module_id' => $module->id], ['approval_status' => 'Approved']);
+            BusinessCategoryMenu::firstOrCreate(['business_category_id' => $category->id, 'menu_id' => $menu->id], ['approval_status' => 'Approved']);
             app(BusinessSubscriptionService::class)->activateBasic($business);
         }
 

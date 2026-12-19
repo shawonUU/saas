@@ -248,25 +248,25 @@ class RestaurantPosSettingsTest extends TestCase
     private function tenant(string $domain, bool $restaurant = true): array
     {
         $owner = User::create(['name' => 'Owner', 'email' => $domain.'@test.local', 'approval_status' => 'Approved']);
-        $category = BusinessCategory::create(['name' => $restaurant ? 'Restaurant' : 'Retail', 'slug' => $domain, 'approval_status' => 'Approved']);
+        $category = BusinessCategory::firstOrCreate(['slug' => $restaurant ? 'restaurant' : 'retail'], ['name' => $restaurant ? 'Restaurant' : 'Retail', 'approval_status' => 'Approved']);
         $business = Business::create(['owner_id' => $owner->id, 'category_id' => $category->id, 'name' => $domain, 'domain' => $domain, 'approval_status' => 'Approved']);
         $role = BusinessRole::create(['business_id' => $business->id, 'name' => 'Owner', 'is_owner' => true, 'approval_status' => 'Approved']);
         $admin = BusinessUser::create(['user_id' => $owner->id, 'business_id' => $business->id, 'role_id' => $role->id, 'name' => 'Owner', 'email' => $owner->email, 'password' => 'secret-secret', 'approval_status' => 'Approved']);
         $module = Module::firstOrCreate(['slug' => 'sales'], ['name' => 'Sales', 'approval_status' => 'Approved']);
         $menu = Menu::firstOrCreate(['module_id' => $module->id, 'slug' => 'settings'], ['name' => 'Settings', 'approval_status' => 'Approved']);
         $child = ChildMenu::firstOrCreate(['menu_id' => $menu->id, 'slug' => 'pos-settings'], ['name' => 'POS Settings', 'approval_status' => 'Approved']);
-        BusinessCategoryModule::create(['business_category_id' => $category->id, 'module_id' => $module->id, 'approval_status' => 'Approved']);
-        BusinessCategoryMenu::create(['business_category_id' => $category->id, 'menu_id' => $menu->id, 'approval_status' => 'Approved']);
-        BusinessCategoryChildMenu::create(['business_category_id' => $category->id, 'child_menu_id' => $child->id, 'approval_status' => 'Approved']);
+        BusinessCategoryModule::firstOrCreate(['business_category_id' => $category->id, 'module_id' => $module->id], ['approval_status' => 'Approved']);
+        BusinessCategoryMenu::firstOrCreate(['business_category_id' => $category->id, 'menu_id' => $menu->id], ['approval_status' => 'Approved']);
+        BusinessCategoryChildMenu::firstOrCreate(['business_category_id' => $category->id, 'child_menu_id' => $child->id], ['approval_status' => 'Approved']);
         $generalModule = Module::firstOrCreate(['slug' => 'settings'], ['name' => 'Settings', 'approval_status' => 'Approved']);
         $generalMenu = Menu::firstOrCreate(['module_id' => $generalModule->id, 'slug' => 'business'], ['name' => 'Business', 'approval_status' => 'Approved']);
         $generalChild = ChildMenu::firstOrCreate(['menu_id' => $generalMenu->id, 'slug' => 'general-settings'], ['name' => 'General Settings', 'approval_status' => 'Approved']);
-        BusinessCategoryModule::create(['business_category_id' => $category->id, 'module_id' => $generalModule->id, 'approval_status' => 'Approved']);
-        BusinessCategoryMenu::create(['business_category_id' => $category->id, 'menu_id' => $generalMenu->id, 'approval_status' => 'Approved']);
-        BusinessCategoryChildMenu::create(['business_category_id' => $category->id, 'child_menu_id' => $generalChild->id, 'approval_status' => 'Approved']);
+        BusinessCategoryModule::firstOrCreate(['business_category_id' => $category->id, 'module_id' => $generalModule->id], ['approval_status' => 'Approved']);
+        BusinessCategoryMenu::firstOrCreate(['business_category_id' => $category->id, 'menu_id' => $generalMenu->id], ['approval_status' => 'Approved']);
+        BusinessCategoryChildMenu::firstOrCreate(['business_category_id' => $category->id, 'child_menu_id' => $generalChild->id], ['approval_status' => 'Approved']);
         if ($restaurant) {
             $pos = Menu::firstOrCreate(['module_id' => $module->id, 'slug' => 'restaurant-pos'], ['name' => 'Restaurant POS', 'approval_status' => 'Approved']);
-            BusinessCategoryMenu::create(['business_category_id' => $category->id, 'menu_id' => $pos->id, 'approval_status' => 'Approved']);
+            BusinessCategoryMenu::firstOrCreate(['business_category_id' => $category->id, 'menu_id' => $pos->id], ['approval_status' => 'Approved']);
         }
         app(BusinessSubscriptionService::class)->activateBasic($business);
 

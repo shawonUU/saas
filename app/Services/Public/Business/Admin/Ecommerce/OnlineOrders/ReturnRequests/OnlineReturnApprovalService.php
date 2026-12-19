@@ -16,7 +16,7 @@ class OnlineReturnApprovalService extends SalesReturnApprovalService
     protected function action(): string {return Actions::ONLINE_RETURN;}
     protected function permission(): string {return 'update';}
     protected function ready(): void {parent::ready();if(!Schema::hasTable('delivery_change_requests'))$this->fail('Run Phase 4C migration.');}
-    protected function rules(): array {return ['customer_request_id'=>'required|integer|min:1','admin_note'=>'nullable|string|max:255','received'=>'accepted'];}
+    protected function rules(): array {return ['customer_request_id'=>'required|integer|min:1','admin_note'=>'nullable|string|max:255','received'=>'accepted','restock'=>'nullable|boolean'];}
     protected function submissionLocation(Business $b,BusinessUser $actor,array $data): array
     {
         $r=$this->requestRow($b,(int)$data['customer_request_id']);
@@ -40,7 +40,7 @@ class OnlineReturnApprovalService extends SalesReturnApprovalService
             }
             if(($data['decision']??null)!=='posted')$this->fail('Invalid decision.');
             $this->approval->authorize($b,$actor,Actions::SALE_RETURN,'create');
-            $this->submit($b,$actor,['request_key'=>(string)Str::uuid(),'customer_request_id'=>$id,'received'=>$data['received']??null,'admin_note'=>$data['admin_note']??null]);
+            $this->submit($b,$actor,['request_key'=>(string)Str::uuid(),'customer_request_id'=>$id,'received'=>$data['received']??null,'restock'=>$data['restock']??true,'admin_note'=>$data['admin_note']??null]);
             return $r->fresh();
         });
     }
@@ -48,8 +48,9 @@ class OnlineReturnApprovalService extends SalesReturnApprovalService
     {
         $r=$this->requestRow($b,(int)$data['customer_request_id']);$this->checkRequest($b,$r);
         if($r->sale_return_id)$this->fail('Return already submitted.');
-        $doc=parent::createDocument($b,['order_id'=>$r->order_id,'reason'=>$r->reason,'items'=>[['order_item_id'=>$r->order_item_id,'quantity'=>$r->quantity]]],$identity);
-        $r->update(['sale_return_id'=>$doc->id,'approval_status'=>'Pending','admin_note'=>$data['admin_note']??null]);return $doc;
+        $restock=(bool)($data['restock']??true);
+        $doc=parent::createDocument($b,['customer_request_id'=>$r->id,'order_id'=>$r->order_id,'reason'=>$r->reason,'received'=>true,'items'=>[['order_item_id'=>$r->order_item_id,'quantity'=>$r->quantity,'restock'=>$restock]]],$identity);
+        $r->update(['sale_return_id'=>$doc->id,'restock'=>$restock,'approval_status'=>'Pending','admin_note'=>$data['admin_note']??null]);return $doc;
     }
     public function submit(Business $b,BusinessUser $actor,array $data): Model
     {
@@ -57,7 +58,7 @@ class OnlineReturnApprovalService extends SalesReturnApprovalService
     }
     public function snapshot(Business $b,int $id): array
     {
-        $r=$this->linked($b,$id);return parent::snapshot($b,$id)+['customer_request_id'=>(int)$r->id,'customer_id'=>(int)$r->customer_id,'request_order_id'=>(int)$r->order_id,'request_item_id'=>(int)$r->order_item_id,'request_quantity'=>number_format((float)$r->quantity,3,'.',''),'request_reason'=>$r->reason,'review_note'=>$r->admin_note];
+        $r=$this->linked($b,$id);return parent::snapshot($b,$id)+['customer_request_id'=>(int)$r->id,'customer_id'=>(int)$r->customer_id,'request_order_id'=>(int)$r->order_id,'request_item_id'=>(int)$r->order_item_id,'request_quantity'=>number_format((float)$r->quantity,3,'.',''),'request_reason'=>$r->reason,'review_note'=>$r->admin_note]+(array_key_exists('received',json_decode((string)$this->document($b,$id)->approval_input,true))?['restock'=>(bool)$r->restock]:[]);
     }
     protected function validateDocument(Business $b,Model $doc): void
     {

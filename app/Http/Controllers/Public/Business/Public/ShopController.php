@@ -58,6 +58,16 @@ class ShopController extends Controller
     {
         $b = $r->attributes->get('current_business');
 
+        // Build the shipping address from the visible fields as well as supporting the
+        // older checkout form. A missing/stale JavaScript hidden field cannot lose it.
+        if(is_string($r->input('address_line'))&&trim($r->input('address_line'))!==''){
+            $parts=[];
+            foreach(['address_line','city','district'] as $field){
+                if(is_string($r->input($field))&&trim($r->input($field))!=='')$parts[]=trim($r->input($field));
+            }
+            $r->merge(['customer_address'=>implode(', ',$parts)]);
+        }
+
         $d = $r->validate([
             'request_key' => 'required|uuid',
             'customer_name' => 'required|string|max:255',
@@ -66,6 +76,7 @@ class ShopController extends Controller
             'payment_choice' => 'required|in:cod,sslcommerz',
             'marketing_opt_in' => 'nullable|boolean',
             'customer_address' => 'required|string|max:2000',
+            'address_line' => 'nullable|string|max:1400',
             'customer_note' => 'nullable|string|max:450',
             'district' => 'nullable|string|max:100',
             'city' => 'nullable|string|max:100',
@@ -73,7 +84,7 @@ class ShopController extends Controller
             'coupon_code' => 'nullable|string|max:50',
             'shipping_method_id' => 'nullable|integer',
             'items' => 'required|array|min:1|max:100',
-            'items.*.variant_id' => 'required|integer',
+            'items.*.variant_id' => 'required|integer|distinct',
             'items.*.quantity' => 'required|integer|min:1|max:999'
         ]);
 
@@ -84,6 +95,8 @@ class ShopController extends Controller
         if (!empty($d['emergency_phone'])) {
             $d['customer_address'] .= "\nAlt phone: " . $d['emergency_phone'];
         }
+        if(mb_strlen($d['customer_address'])>2000)throw \Illuminate\Validation\ValidationException::withMessages(['customer_address'=>t('Please shorten the address or delivery note.','ঠিকানা বা ডেলিভারি নোট সংক্ষিপ্ত করুন।')]);
+        unset($d['address_line']);
 
         if ($d['payment_choice'] === 'sslcommerz') {
             if(!app(\App\Services\Public\Business\Admin\Settings\Business\BusinessDate\BranchDayService::class)->gatewayAvailable($b))throw \Illuminate\Validation\ValidationException::withMessages(['payment'=>'Online prepayment is unavailable while the fulfillment branch uses independent day closing.']);
@@ -95,6 +108,7 @@ class ShopController extends Controller
             $d['customer_id'] = $customer->id;
         }
         $order = app(\App\Services\Public\Business\Admin\Ecommerce\OnlineOrders\OnlineOrderList\OnlineOrderApprovalService::class)->checkout($b,$d);
+        $r->session()->put('checkout.completed.'.$b->id.'.'.$order->order_no,true);
 
         if (!empty($d['request_key'])) {
             \App\Models\Retail\AbandonedCart::where('business_id', $b->id)
@@ -175,10 +189,15 @@ class ShopController extends Controller
     public function success(Request $r, string $business, string $order)
     {
         $b = $r->attributes->get('current_business');
+        $customer=$r->user('business_customer');
+        $trackedOrderId=$customer&&(int)$customer->business_id===(int)$b->id
+            ?\App\Models\Public\Business\Admin\Sales\Orders\Order::where('business_id',$b->id)->where('customer_id',$customer->id)->where('channel','online')->whereNull('deleted_at')->where('order_no',$order)->value('id'):null;
 
         return view('public.business.public.ecommerce.checkout.success', [
             'business' => $b,
             'orderNo' => $order,
+            'trackedOrderId'=>$trackedOrderId,
+            'clearCheckoutCart'=>(bool)$r->session()->pull('checkout.completed.'.$b->id.'.'.$order,false),
             'categories' => app(
                 \App\Services\Public\Business\Public\Ecommerce\Catalog\Products\CatalogService::class
             )->categories($b)

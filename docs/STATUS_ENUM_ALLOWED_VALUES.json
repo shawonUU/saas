@@ -125,10 +125,8 @@
   },
   "orders": {
     "channel": [
-      "admin",
       "online",
-      "pos",
-      "restaurant"
+      "admin"
     ],
     "status": [
       "draft",
@@ -148,6 +146,24 @@
       "posted",
       "failed",
       "reversed"
+    ],
+    "order_type": [
+      "standard",
+      "retail_pos",
+      "restaurant"
+    ],
+    "delivery_status": [
+      "pending",
+      "ready",
+      "packed",
+      "shipped",
+      "delivered",
+      "failed",
+      "returned"
+    ],
+    "delivery_method": [
+      "courier",
+      "own_rider"
     ]
   },
   "order_items": {
@@ -269,15 +285,21 @@
   "delivery_change_requests": {
     "previous_status": [
       "pending",
+      "ready",
       "packed",
       "shipped",
-      "delivered"
+      "delivered",
+      "failed",
+      "returned"
     ],
     "delivery_status": [
       "pending",
+      "ready",
       "packed",
       "shipped",
-      "delivered"
+      "delivered",
+      "failed",
+      "returned"
     ],
     "posting_status": [
       "not_posted",

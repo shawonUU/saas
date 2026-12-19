@@ -49,15 +49,25 @@ class CancelSale
     public function validate(Business $b,Order $order): void
     {
         if($order->deleted_at || (int)$order->business_id!==(int)$b->id || ($order->posting_status!==null && $order->posting_status!=='posted'))throw ValidationException::withMessages(['order'=>'Only posted orders can be cancelled.']);
-        if ($order->channel === 'restaurant') {
+        if ($order->order_type === 'restaurant') {
             throw ValidationException::withMessages(['order' => t('Cancel open bills from Restaurant POS. Use a sales return for a posted restaurant bill.', 'খোলা বিল Restaurant POS থেকে বাতিল করুন। পোস্ট করা রেস্টুরেন্ট বিলের জন্য সেলস রিটার্ন ব্যবহার করুন।')]);
         }
-        if ($order->status !== 'confirmed' || $order->paid > 0 || $order->credited > 0 || in_array($order->delivery_status, ['shipped', 'delivered'], true)) {
-            throw ValidationException::withMessages(['order' => 'Only unpaid, unshipped and unreturned orders can be cancelled.']);
+        if ($order->status !== 'confirmed' || $order->approval_status !== 'Approved' || $order->paid > 0 || $order->credited > 0
+            || !in_array($order->delivery_status, ['pending', 'ready', 'packed'], true) || $order->dispatched_at) {
+            throw ValidationException::withMessages(['order' => t('Only unpaid orders that have not been dispatched or returned can be cancelled.', 'ডিসপ্যাচ বা রিটার্ন হয়নি এমন অপরিশোধিত অর্ডারই বাতিল করা যাবে।')]);
+        }
+        if ($order->items()->where('business_id', $b->id)->whereNull('deleted_at')
+            ->whereIn('kitchen_status', ['queued', 'preparing', 'ready', 'served'])->exists()) {
+            throw ValidationException::withMessages(['order' => t('Kitchen preparation has started. Use the authorized return process for this order.', 'কিচেনের কাজ শুরু হয়েছে। এই অর্ডারের জন্য অনুমোদিত রিটার্ন প্রক্রিয়া ব্যবহার করুন।')]);
+        }
+        if (\App\Models\Public\Business\Admin\Ecommerce\OnlineOrders\Fulfillment\DeliveryChangeRequest::where('business_id', $b->id)
+            ->where('order_id', $order->id)->where('approval_status', 'Pending')->whereNull('deleted_at')->exists()) {
+            throw ValidationException::withMessages(['order' => t('Resolve the pending delivery update before cancellation.', 'বাতিলের আগে অপেক্ষমাণ ডেলিভারি আপডেট নিষ্পত্তি করুন।')]);
         }
         if (GatewayPayment::where('business_id', $b->id)->where('order_id', $order->id)->whereIn('status', ['paid', 'initiated'])->exists()) {
             throw ValidationException::withMessages(['order' => 'Gateway payment already recorded.']);
         }
-        if(\App\Models\Retail\CourierShipment::where('business_id',$b->id)->where('order_id',$order->id)->exists())throw ValidationException::withMessages(['order'=>'Cancel the courier shipment before cancelling this order.']);
+        if(\App\Models\Retail\CourierShipment::where('business_id',$b->id)->where('order_id',$order->id)
+            ->whereNotIn('status',['cancelled','failed'])->whereNull('deleted_at')->exists())throw ValidationException::withMessages(['order'=>t('Resolve or cancel the courier booking before cancelling this order.','অর্ডার বাতিলের আগে কুরিয়ার বুকিং নিষ্পত্তি বা বাতিল করুন।')]);
     }
 }

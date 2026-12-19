@@ -1,0 +1,2 @@
+<a class="ret-btn alt" href="<?php echo e(route(request()->routeIs('business.admin.logistics.*')?'business.admin.logistics.delivery.delivery-list.show':'business.admin.ecommerce.online-orders.fulfillment.show',['record'=>$record->id])); ?>"><?php echo e(t('View delivery','ডেলিভারি দেখুন')); ?></a>
+<?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\admin\retail\_rows\delivery.blade.php ENDPATH**/ ?>

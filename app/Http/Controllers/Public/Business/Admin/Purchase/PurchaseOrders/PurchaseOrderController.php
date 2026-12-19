@@ -26,7 +26,21 @@ class PurchaseOrderController extends Controller
         $po=$service->createDraft($b,$v['user'],$d);
         return redirect()->route('business.admin.purchase.purchase-orders.show',['record'=>$po->id])->with('success',$po->status==='submitted'?t('Purchase order pending approval.','ক্রয় আদেশ অনুমোদনের অপেক্ষায়।'):t('Purchase order saved.','ক্রয় আদেশ সংরক্ষিত।'));
     }
-    public function show(Request $r,string $business,int $record,Access $a){$v=$a->check($r,'purchase','purchase-orders');$v['po']=app(DocumentLocation::class)->scope(PurchaseOrder::with(['items','receipts','warehouse']),$v['business'],$v['user'])->findOrFail($record);return view('public.business.admin.purchase.purchase-orders.show',$v);}
+    public function show(Request $r,string $business,int $record,Access $a)
+    {
+        $v=$a->check($r,'purchase','purchase-orders');
+        $v['po']=app(DocumentLocation::class)->scope(PurchaseOrder::query(),$v['business'],$v['user'])->whereNull('deleted_at')
+            ->with(['items'=>fn($q)=>$q->where('business_id',$v['business']->id)->whereNull('deleted_at'),
+                'items.variant'=>fn($q)=>$q->where('business_id',$v['business']->id),
+                'items.variant.product'=>fn($q)=>$q->where('business_id',$v['business']->id)->withTrashed(),
+                'receipts'=>fn($q)=>$q->where('business_id',$v['business']->id)->whereNull('deleted_at'),
+                'warehouse'=>fn($q)=>$q->where('business_id',$v['business']->id)])->findOrFail($record);
+        $v['pendingReceipts']=app(Purchases::class)->pendingQuantities($v['business'],$v['po']);
+        $v['canViewPoReceive']=(bool)$v['modules']->firstWhere('slug','inventory')?->menus->contains('slug','po-receive');
+        $v['canLegacyReceive']=(bool)$v['modules']->firstWhere('slug','purchase')?->menus->contains('slug','receiving')
+            && ($a->permissions($v,'purchase','receiving')['create']??false);
+        return view('public.business.admin.purchase.purchase-orders.show',$v);
+    }
     // Retain the existing URL/name for compatibility. This now SUBMITS rather than bypasses approval.
     public function approve(Request $r,string $business,int $record,Access $a,ApprovalEngine $approval)
     {

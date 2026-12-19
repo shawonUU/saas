@@ -20,7 +20,9 @@ class StockInController extends Controller
         $context = $access->check($request, 'inventory', 'stock-in');
         $business = $context['business'];
         $actor = $context['user'];
+        $context['title'] = t('Stock In', 'স্টক ইন');
         $context['permissions'] = $access->permissions($context, 'inventory', 'stock-in');
+        $context['canViewPoReceive'] = (bool) $context['modules']->firstWhere('slug', 'inventory')?->menus->contains('slug', 'po-receive');
         $purchaseMenus = $context['modules']->firstWhere('slug', 'purchase')?->menus;
         $context['canViewReceipts'] = (bool) $purchaseMenus?->contains('slug', 'receiving');
         $context['canReceivePurchase'] = $context['canViewReceipts']
@@ -32,7 +34,7 @@ class StockInController extends Controller
             ->whereNull('deleted_at')
             ->with([
                 'warehouse' => fn ($q) => $q->where('business_id', $business->id),
-                'items' => fn ($q) => $q->where('business_id', $business->id),
+                'items' => fn ($q) => $q->where('business_id', $business->id)->whereNull('deleted_at'),
                 'items.variant' => fn ($q) => $q->where('business_id', $business->id),
                 'items.variant.product' => fn ($q) => $q->where('business_id', $business->id)->withTrashed(),
             ])->latest('id');
@@ -67,6 +69,6 @@ class StockInController extends Controller
         return redirect()->route('business.admin.inventory.stock-in.index', ['business' => $context['businessKey']])
             ->with('success', $receipt->posting_status === 'posted'
                 ? t('Receipt posted and stock updated.', 'রসিদ পোস্ট হয়েছে এবং স্টক বেড়েছে।')
-                : t('Stock receipt saved.', 'স্টক গ্রহণের রসিদ সংরক্ষিত হয়েছে।').' '.$receipt->code);
+                : t('Receipt submitted for approval. Stock and accounts update after approval.', 'রসিদ অনুমোদনের জন্য জমা হয়েছে। অনুমোদনের পরে মজুত ও হিসাব আপডেট হবে।').' '.$receipt->code);
     }
 }

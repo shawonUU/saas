@@ -138,6 +138,9 @@ return new class extends Migration {
     public function up(): void
     {
         if (DB::getDriverName() !== 'mysql') {
+            // The production conversion remains MySQL-only; feature tests use an
+            // isolated SQLite database with native CHECK-backed enums in migrations.
+            if (DB::getDriverName() === 'sqlite' && app()->environment('testing')) return;
             throw new RuntimeException('Status ENUM migration requires MySQL. Do not execute on SQLite tests.');
         }
         $schema = DB::getDatabaseName();
@@ -155,6 +158,18 @@ return new class extends Migration {
                 $distinct=DB::table($table)->whereNotNull($column)->distinct()->pluck($column)->all();
                 $bad=array_values(array_diff($distinct,$allowed));
                 if ($bad) throw new RuntimeException("Unsupported status {$table}.{$column}: ".json_encode(array_slice($bad,0,20)).'. NO schema was changed; review/extend finite allowed values explicitly.');
+                // MariaDB exposes literal defaults as SQL-quoted strings; MySQL
+                // exposes their value. Match only our finite whitelist, never
+                // evaluate a metadata expression or silently accept a new state.
+                foreach ($allowed as $value) {
+                    if ($meta->COLUMN_DEFAULT === DB::getPdo()->quote($value)) {
+                        $meta->COLUMN_DEFAULT = $value;
+                        break;
+                    }
+                }
+                if ($meta->IS_NULLABLE === 'YES' && $meta->COLUMN_DEFAULT === 'NULL') {
+                    $meta->COLUMN_DEFAULT = null;
+                }
                 if ($meta->COLUMN_DEFAULT !== null && !in_array($meta->COLUMN_DEFAULT,$allowed,true)) {
                     throw new RuntimeException("Unexpected default {$table}.{$column}: {$meta->COLUMN_DEFAULT}");
                 }

@@ -6,6 +6,7 @@ use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\ApprovalScopeR
 use App\Services\Public\Business\Admin\Approval\ApprovalWorkflows\DeferredApprovalService;
 use App\Services\Public\Business\Admin\Authorization\AccessControl\Access;
 use App\Services\Public\Business\Admin\Settings\Notifications\NotificationRoutes;
+use App\Services\Public\Business\Admin\Settings\Subscription\SubscriptionRoutes;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +21,8 @@ class BusinessApprovalContext
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->routeIs('business.admin.branch-context.switch')) return $next($request);
+        // Authority receipt verification governs subscription billing, not tenant posting approval.
+        if (in_array((string) $request->route()?->getName(), SubscriptionRoutes::writes(), true)) return $next($request);
         // Personal notices and owner-only notification policy settings are non-posting operations, never approval documents.
         if (in_array((string)$request->route()?->getName(), array_merge(NotificationRoutes::personalWrites(),NotificationRoutes::managementWrites()),true)) return $next($request);
         // The branch day service authorizes and refuses any conflicting approval policy; do not replay closure requests.

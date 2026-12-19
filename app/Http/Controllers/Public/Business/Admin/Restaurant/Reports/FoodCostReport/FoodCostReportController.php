@@ -47,7 +47,7 @@ class FoodCostReportController extends Controller
             })->leftJoin('products', function ($join) use ($tenant): void {
                 $join->on('products.id', '=', 'variants.product_id')->where('products.business_id', $tenant->id);
             })->where('orders.business_id', $tenant->id)->where('order_items.business_id', $tenant->id)
-            ->where('orders.channel', 'restaurant')->whereIn('orders.status', ['confirmed', 'returned'])->whereNull('orders.deleted_at')->where(fn($q)=>$q->whereNull('orders.posting_status')->orWhere(fn($p)=>$p->where('orders.posting_status','posted')->where('orders.approval_status','Approved')))
+            ->where('orders.order_type', 'restaurant')->whereIn('orders.status', ['confirmed', 'returned'])->whereNull('orders.deleted_at')->where(fn($q)=>$q->whereNull('orders.posting_status')->orWhere(fn($p)=>$p->where('orders.posting_status','posted')->where('orders.approval_status','Approved')))
             ->where(fn ($query) => $query->whereNull('order_items.kitchen_status')->orWhere('order_items.kitchen_status', '!=', 'void'))
             ->whereBetween(DB::raw('COALESCE(orders.posted_at, orders.created_at)'), [Carbon::parse($from)->startOfDay(), Carbon::parse($to)->endOfDay()])
             ->select('order_items.variant_id', 'products.name_bn')

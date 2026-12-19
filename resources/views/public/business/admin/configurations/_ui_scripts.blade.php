@@ -1,20 +1,5 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Accessible mobile sidebar; close on Escape, overlay and navigation.
-    const sidebar = document.querySelector('.workspace-sidebar');
-    const toggles = Array.from(document.querySelectorAll('[data-ws-sidebar-toggle]'));
-    const sidebarOverlay = document.querySelector('[data-ws-sidebar-overlay]');
-    function setSidebarOpen(open) {
-        document.body.classList.toggle('ws-sidebar-open', open);
-        toggles.forEach(button => button.setAttribute('aria-expanded', String(open)));
-        sidebarOverlay?.setAttribute('aria-hidden', String(!open));
-    }
-    toggles.forEach(button => button.addEventListener('click', () => setSidebarOpen(!document.body.classList.contains('ws-sidebar-open'))));
-    sidebarOverlay?.addEventListener('click', () => setSidebarOpen(false));
-    sidebar?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setSidebarOpen(false)));
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') setSidebarOpen(false);
-    });
     const filterRow = document.getElementById('cfg-filter-row');
     const filterToggle = document.getElementById('cfg-toggle-filters');
     const key = 'cfg-filters:' + window.location.pathname;

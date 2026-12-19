@@ -6,7 +6,8 @@ final class CustomerOrderNotifications
 {
     public const TABLE='customer_order_notifications';
     public const LABELS=[
-        'received'=>['Order received','অর্ডার গ্রহণ করা হয়েছে'], 'confirmed'=>['Order confirmed','অর্ডার নিশ্চিত হয়েছে'], 'packed'=>['Order packed','অর্ডার প্যাক করা হয়েছে'], 'shipped'=>['Order shipped','অর্ডার পাঠানো হয়েছে'], 'delivered'=>['Order delivered','অর্ডার ডেলিভারি হয়েছে'], 'cancelled'=>['Order cancelled','অর্ডার বাতিল হয়েছে'], 'rejected'=>['Order rejected','অর্ডার প্রত্যাখ্যাত হয়েছে'],
+        'received'=>['Order received','অর্ডার গ্রহণ করা হয়েছে'], 'confirmed'=>['Order confirmed','অর্ডার নিশ্চিত হয়েছে'], 'ready'=>['Order ready for delivery','অর্ডার ডেলিভারির জন্য প্রস্তুত'], 'packed'=>['Order packed','অর্ডার প্যাক করা হয়েছে'], 'shipped'=>['Order shipped','অর্ডার পাঠানো হয়েছে'], 'delivered'=>['Order delivered','অর্ডার ডেলিভারি হয়েছে'], 'failed'=>['Delivery attempt unsuccessful','ডেলিভারির চেষ্টা সফল হয়নি'], 'returned'=>['Parcel returned to the store','পার্সেল স্টোরে ফেরত এসেছে'], 'cancelled'=>['Order cancelled','অর্ডার বাতিল হয়েছে'], 'rejected'=>['Order rejected','অর্ডার প্রত্যাখ্যাত হয়েছে'],
+        'credit.processed'=>['Return credit processed','রিটার্নের টাকা সমন্বয় হয়েছে'], 'refund.paid'=>['Refund payment processed','রিফান্ড পেমেন্ট সম্পন্ন হয়েছে'],
         'return.posted'=>['Return processed','রিটার্ন সম্পন্ন হয়েছে'], 'return.rejected'=>['Return request rejected','রিটার্ন আবেদন প্রত্যাখ্যাত হয়েছে'], 'cancel.approved'=>['Cancellation approved','বাতিল আবেদন অনুমোদিত হয়েছে'], 'cancel.rejected'=>['Cancellation request rejected','বাতিল আবেদন প্রত্যাখ্যাত হয়েছে']
     ];
     public static function ready(): bool{return Schema::hasTable(self::TABLE)&&Schema::hasTable('customer_notification_scan');}
@@ -34,8 +35,14 @@ final class CustomerOrderNotifications
             'cancelled'=>[(clone $orders)->where('o.updated_at','>=',$cutoff)->where('o.status','cancelled'),'o.id'],
             'rejected'=>[(clone $orders)->where('o.updated_at','>=',$cutoff)->where('o.approval_status','Rejected')->where('o.status','!=','cancelled'),'o.id'],
         ];
-        foreach(['packed','shipped','delivered'] as $status)$sets[$status]=[(clone $orders)->where('o.updated_at','>=',$cutoff)->where('o.posting_status','posted')->where('o.approval_status','Approved')->where('o.status','confirmed')->where('o.delivery_status',$status),'o.id'];
+        foreach(['ready','packed','shipped','delivered','failed','returned'] as $status)$sets[$status]=[(clone $orders)->where('o.updated_at','>=',$cutoff)->where('o.posting_status','posted')->where('o.approval_status','Approved')->whereIn('o.status',['confirmed','returned'])->where('o.delivery_status',$status),'o.id'];
         foreach(['return'=>['ecommerce_return_requests',['posted','rejected']],'cancel'=>['ecommerce_cancellation_requests',['approved','rejected']]] as $prefix=>[$table,$statuses])foreach($statuses as $status)$sets[$prefix.'.'.$status]=[(clone $orders)->join($table.' as r',fn($j)=>$j->on('r.order_id','=','o.id')->on('r.business_id','=','o.business_id')->on('r.customer_id','=','o.customer_id'))->whereNull('r.deleted_at')->where('r.reviewed_at','>=',$cutoff)->where('r.status',$status),'r.id'];
+        $returns=(clone $orders)->join('returns as r',fn($j)=>$j->on('r.order_id','=','o.id')->on('r.business_id','=','o.business_id'))
+            ->whereNull('r.deleted_at')->where('r.approval_status','Approved')->where('r.posting_status','posted');
+        $sets['credit.processed']=[(clone $returns)->where('r.posted_at','>=',$cutoff)
+            ->whereNotExists(fn($q)=>$q->selectRaw('1')->from('ecommerce_return_requests as cr')->whereColumn('cr.business_id','r.business_id')->whereColumn('cr.sale_return_id','r.id')->whereNull('cr.deleted_at')),'r.id'];
+        $sets['refund.paid']=[(clone $returns)->join('payments as p',fn($j)=>$j->on('p.reference_id','=','r.id')->on('p.business_id','=','r.business_id'))
+            ->where('p.reference_type','return')->where('p.direction','out')->whereNull('p.deleted_at')->where('p.created_at','>=',$cutoff),'p.id'];
         $count=0;
         foreach($sets as $event=>[$q,$source]){
             if(app()->isDownForMaintenance())break;

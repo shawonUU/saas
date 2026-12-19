@@ -19,4 +19,11 @@ final class OrderWorkspaceKitchenStateTest extends TestCase
         $this->assertSame('ready',OrderWorkspace::kitchenLabel(['ready'=>2,'served'=>1]));
         $this->assertSame('served',OrderWorkspace::kitchenLabel(['served'=>2]));
     }
+    public function test_a_partially_ready_or_unsent_ticket_is_never_reported_ready(): void
+    {
+        $this->assertSame('queued',OrderWorkspace::kitchenLabel(['ready'=>1,'queued'=>2]));
+        $this->assertSame('mixed',OrderWorkspace::kitchenLabel(['ready'=>1,'not_sent'=>1]));
+        $this->assertSame('mixed',OrderWorkspace::kitchenLabel(['served'=>1,'draft'=>1]));
+        $this->assertSame('not_sent',OrderWorkspace::kitchenLabel(['void'=>3]));
+    }
 }

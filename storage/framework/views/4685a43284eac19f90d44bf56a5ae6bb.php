@@ -1,0 +1,3 @@
+<?php if(isset($pendingChanges[$record->id])): ?><span class="ret-help"><?php echo e(t('Pending change','পরিবর্তন অপেক্ষমাণ')); ?> #<?php echo e($pendingChanges[$record->id]->id); ?></span><?php endif; ?>
+<?php if(($permissions['update'] ?? false) && $record->approval_status==='Approved' && !isset($pendingChanges[$record->id])): ?><form method="POST" action="<?php echo e(route('business.admin.ecommerce.online-marketing.campaigns.toggle',['record'=>$record->id])); ?>"><?php echo csrf_field(); ?><button class="ret-btn alt"><?php echo e($record->is_active?t('Disable','বন্ধ'):t('Enable','চালু')); ?></button></form><?php endif; ?>
+<?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\admin\retail\_rows\campaigns.blade.php ENDPATH**/ ?>

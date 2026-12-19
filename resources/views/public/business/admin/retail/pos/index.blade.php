@@ -17,12 +17,11 @@ $catalog = $variants->map(function($v) use($brand,$stocks){
 })->values();
 @endphp
 
-<div class="ret-page pos-page pos-fullscreen" id="pos-app">
+<div class="ret-page pos-page business-admin-shell" id="pos-app">
 @include('public.business.admin.retail._styles')
 @include('public.business.admin.retail.pos.styles')
-
-
-
+@include('public.business.admin.sidebar')
+<div class="ws-sidebar-overlay" data-ws-sidebar-overlay aria-hidden="true"></div>
 <main class="workspace-content pos-workspace">
 
     @if($errors->any())
@@ -57,7 +56,6 @@ $catalog = $variants->map(function($v) use($brand,$stocks){
                         <h2>{{ t('Product catalog','পণ্যের তালিকা') }}</h2>
                         <span id="pos-result" class="pos-muted"></span>
                     </div>
-                    <button type="button" id="pos-theme" class="pos-secondary pos-icon" aria-label="{{ t('Toggle theme','থিম পরিবর্তন') }}" title="{{ t('Toggle theme','থিম পরিবর্তন') }}">◐</button>
                 </div>
 
                 {{-- Search --}}

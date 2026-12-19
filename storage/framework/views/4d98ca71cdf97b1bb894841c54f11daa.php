@@ -1,0 +1,4 @@
+<?php if($record->draft_lines): ?>
+<details><summary><?php echo e(t('Voucher lines','ভাউচারের লাইন')); ?></summary><table class="ret-table"><thead><tr><th><?php echo e(t('Account','হিসাব')); ?></th><th><?php echo e(t('Debit','ডেবিট')); ?></th><th><?php echo e(t('Credit','ক্রেডিট')); ?></th></tr></thead><tbody><?php $__currentLoopData = json_decode($record->draft_lines,true)??[]; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $line): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td><?php echo e($line['account_code']); ?> · <?php echo e($line['account_name']); ?></td><td><?php echo e($line['debit']); ?></td><td><?php echo e($line['credit']); ?></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></details>
+<?php endif; ?>
+<?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\admin\retail\_rows\manual_journal_approval.blade.php ENDPATH**/ ?>

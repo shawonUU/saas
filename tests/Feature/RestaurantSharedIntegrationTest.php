@@ -30,6 +30,7 @@ use App\Services\Public\Business\Admin\Sales\Returns\Returns;
 use App\Services\Public\Business\Public\Ecommerce\Catalog\Products\CatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -70,7 +71,7 @@ class RestaurantSharedIntegrationTest extends TestCase
     private function order(Business $business, string $number, string $status, array $extra = []): Order
     {
         return Order::create(array_merge([
-            'business_id' => $business->id, 'order_no' => $number, 'channel' => 'restaurant',
+            'business_id' => $business->id, 'order_no' => $number, 'channel' => 'admin', 'order_type' => 'restaurant',
             'status' => $status, 'subtotal' => 100, 'total' => 100,
         ], $extra));
     }
@@ -141,7 +142,7 @@ class RestaurantSharedIntegrationTest extends TestCase
         $this->assertSame(1, BusinessCustomer::where('business_id', $business->id)->count());
     }
 
-    public function test_drafts_are_excluded_from_income_dues_and_generic_bill_details(): void
+    public function test_drafts_are_visible_in_order_details_but_excluded_from_income_and_dues(): void
     {
         [$business, $admin] = $this->tenant();
         $draft = $this->order($business, 'OPEN-CHECK', 'draft', ['total' => 900, 'subtotal' => 900]);
@@ -155,8 +156,10 @@ class RestaurantSharedIntegrationTest extends TestCase
             ->assertViewHas('records', fn ($rows) => $rows->pluck('id')->all() === [$posted->id]);
         $this->get('http://admin.dining.saas.test/finance/receivables/collections')->assertOk()
             ->assertViewHas('docs', fn ($rows) => $rows->pluck('id')->all() === [$posted->id]);
-        $this->get('http://admin.dining.saas.test/sales/orders/details/'.$draft->id)->assertNotFound();
-        $this->post('http://admin.dining.saas.test/finance/receivables/collections', ['document_id' => $draft->id, 'amount' => 50, 'method' => 'cash'])->assertNotFound();
+        $this->get('http://admin.dining.saas.test/sales/orders/details/'.$draft->id)->assertOk()
+            ->assertSee('OPEN-CHECK')->assertSee('This order has not been posted.')
+            ->assertDontSee('Ready for Delivery')->assertDontSee('Print bill');
+        $this->post('http://admin.dining.saas.test/finance/receivables/collections', ['request_key' => (string) Str::uuid(), 'document_id' => $draft->id, 'amount' => 50, 'method' => 'cash'])->assertNotFound();
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('journals', 0);
     }

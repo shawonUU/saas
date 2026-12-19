@@ -178,12 +178,7 @@
  }
  window.NexaSearchSelect={refresh};
  function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;refresh();});}
- function sidebar(){const side=document.getElementById('ws-sidebar-navigation');if(!side||!document.querySelector('.saas-admin-header'))return;document.body.classList.add('admin-has-sidebar');const header=document.querySelector('.saas-header-inner');if(!header)return;
-   const toggle=document.createElement('button');toggle.type='button';toggle.className='admin-global-menu-toggle';toggle.setAttribute('aria-label',labels.menu);toggle.setAttribute('aria-controls',side.id);toggle.setAttribute('aria-expanded','false');toggle.append(icon('menu'));header.prepend(toggle);
-   const setOpen=v=>{document.body.classList.toggle('ws-sidebar-open',v);toggle.setAttribute('aria-expanded',String(v));document.querySelectorAll('[data-ws-sidebar-toggle]').forEach(b=>b.setAttribute('aria-expanded',String(v)));};
-   toggle.addEventListener('click',()=>setOpen(!document.body.classList.contains('ws-sidebar-open')));side.querySelector('[data-admin-sidebar-close]')?.addEventListener('click',()=>setOpen(false));document.querySelectorAll('[data-ws-sidebar-overlay]').forEach(o=>o.addEventListener('click',()=>setOpen(false)));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!active)setOpen(false);});window.addEventListener('resize',()=>{if(innerWidth>1050)setOpen(false);});
- }
- function start(){refresh();sidebar();
+ function start(){refresh();
   new MutationObserver(mutations=>{if(mutations.some(m=>{const target=m.target.nodeType===1?m.target:m.target.parentElement;return target&&!target.closest('.admin-search-shell,.admin-search-popup,[data-admin-action-svg]')&&(m.type!=='childList'||[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType!==1||!n.matches('.admin-search-shell,.admin-search-popup,[data-admin-action-svg]')));}))schedule();}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled','hidden','selected','style','value','open','label']});
   document.addEventListener('pointerdown',e=>{if(active&&!active.popup.contains(e.target)&&!active.rec.shell.contains(e.target))close(false);},true);
   // Escape on a dropdown option or a popover must not also dismiss the parent dialog.

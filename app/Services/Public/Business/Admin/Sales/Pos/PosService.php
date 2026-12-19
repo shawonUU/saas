@@ -53,7 +53,7 @@ class PosService
         return DB::transaction(function()use($business,$data,$sales,$payments){
             Business::whereKey($business->id)->lockForUpdate()->firstOrFail();
             $existing=Order::where('business_id',$business->id)->where('request_key',$data['request_key'])->first();
-            if($existing){if($existing->channel!=='pos'||$existing->approval_input!==null) $this->fail('request_key',t('Invalid sale reference.','বিক্রয় রেফারেন্স সঠিক নয়।'));return $existing;}
+            if($existing){if($existing->channel!=='admin'||$existing->order_type!=='retail_pos'||$existing->approval_input!==null) $this->fail('request_key',t('Invalid sale reference.','বিক্রয় রেফারেন্স সঠিক নয়।'));return $existing;}
             if(!empty($data['customer_id'])){
                 $customer=DB::table('business_customers')->where('approval_status','Approved')->whereNull('deleted_at')->where('business_id',$business->id)->where('is_active',true)->where('id',$data['customer_id'])->first();
                 if(!$customer) $this->fail('customer_id',t('Customer is unavailable.','কাস্টমার পাওয়া যাচ্ছে না।'));

@@ -38,6 +38,8 @@ $actions=['view'=>t('View','দেখা'),'create'=>t('Create','তৈরি'),
 <label class="aau-extra-item"><span><strong>{{t($permission->name,$permission->name_bn)}}</strong><small>{{$permission->key}}</small></span><select class="aau-field" name="extra[{{$permission->id}}]" aria-label="{{t($permission->name,$permission->name_bn)}}" @disabled(!$canEdit)><option value="inherit" @selected($state==='inherit')>{{t('Inherit','রোল অনুসরণ')}}</option><option value="allow" @selected($state==='allow')>{{t('Allow','অনুমতি')}}</option><option value="deny" @selected($state==='deny')>{{t('Deny','নিষেধ')}}</option></select></label>
 @endforeach
 </div></div>
+@empty
+<p class="aau-muted">{{ t('No extra permissions are configured.','কোনো অতিরিক্ত পারমিশন সেট করা নেই।') }}</p>
 @endforelse
 </section>
 <div class="aau-sticky"><div><strong>{{t('Permission changes','পারমিশনের পরিবর্তন')}}</strong><small>{{t('User-specific overrides only; role permissions remain unchanged.','শুধু এই ইউজারের override বদলাবে, রোল অপরিবর্তিত।')}}</small></div><div class="aau-tools"><button type="reset" class="aa-button secondary" @disabled(!$canEdit)>{{t('Reset Changes','পরিবর্তন বাতিল')}}</button><button type="submit" class="aa-button" @disabled(!$canEdit)>{{t('Save User Access','ইউজার অ্যাক্সেস সংরক্ষণ')}}</button></div></div>

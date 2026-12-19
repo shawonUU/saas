@@ -39,6 +39,8 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         });
 
         Route::prefix('sales')->name('business.admin.sales.')->group(function () {
+            require __DIR__.'/Sales/CreateOrder/routes.php';
+            require __DIR__.'/Sales/OnlineOrders/routes.php';
             require __DIR__.'/Sales/Orders/routes.php';
             require __DIR__.'/Sales/Pos/routes.php';
             require __DIR__.'/Sales/RestaurantPos/routes.php';
@@ -51,6 +53,7 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
 
         Route::prefix('inventory')->name('business.admin.inventory.')->group(function () {
             require __DIR__.'/Inventory/StockIn/routes.php';
+            require __DIR__.'/Inventory/PoReceive/routes.php';
             require __DIR__.'/Inventory/Stock/StockReport/routes.php';
             require __DIR__.'/Inventory/Stock/StockLedger/routes.php';
             require __DIR__.'/Inventory/Stock/LowStock/routes.php';
@@ -104,6 +107,8 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         Route::prefix('logistics')->name('business.admin.logistics.')->group(function () {
             require __DIR__.'/Logistics/Delivery/DeliveryList/routes.php';
             require __DIR__.'/Logistics/Courier/CourierBooking/routes.php';
+            require __DIR__.'/Logistics/Cod/CodCollection/routes.php';
+            require __DIR__.'/Logistics/Reports/DeliveryReport/routes.php';
         });
 
         Route::prefix('hr')->name('business.admin.hr.')->group(function () {
@@ -124,6 +129,7 @@ Route::domain('admin.{business}.'.$domain)->middleware(['business.resolve', 'bus
         });
 
         Route::prefix('settings')->name('business.admin.settings.')->group(function () {
+            require __DIR__.'/Settings/Subscription/routes.php';
             require __DIR__.'/Settings/Business/GeneralSettings/routes.php';
             require __DIR__.'/Settings/Business/BusinessDate/routes.php';
             require __DIR__.'/Settings/Business/Profile/routes.php';

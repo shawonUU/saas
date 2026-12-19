@@ -59,7 +59,7 @@ class RestaurantBillApprovalService extends SalesDocumentService
     }
     private function prepareSaved(Business $business,Order $o): array
     {
-        if($o->channel!=='restaurant'||$o->status!=='draft'||$o->restaurant_closed_at||(float)$o->paid!==0.0||(float)$o->credited!==0.0)$this->fail('Restaurant bill no longer eligible.');
+        if($o->order_type!=='restaurant'||$o->status!=='draft'||$o->restaurant_closed_at||(float)$o->paid!==0.0||(float)$o->credited!==0.0)$this->fail('Restaurant bill no longer eligible.');
         app(SalesLocation::class)->identity($business,$o);
         if($o->customer_id&&!DB::table('business_customers')->where('business_id',$business->id)->where('id',$o->customer_id)->where('is_active',true)->where('approval_status','Approved')->whereNull('deleted_at')->exists())$this->fail('Original customer is unavailable.','customer_id');
         if($o->dining_table_id && !DB::table('config_dining_tables')->where('business_id',$business->id)->where('id',$o->dining_table_id)->when($o->branch_id,fn($q)=>$q->where('branch_id',$o->branch_id))->whereNull('deleted_at')->where('is_active',true)->where('approval_status','Approved')->exists())$this->fail('Original dining table is unavailable.');

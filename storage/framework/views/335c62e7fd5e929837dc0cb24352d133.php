@@ -1,0 +1,47 @@
+<?php $__env->startPush('styles'); ?>
+<?php echo $__env->make('public.business.admin.configurations._workspace_styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('public.business.admin.settings.partials.form-styles', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<style>
+.branch-day-panel{padding:20px;background:var(--white);color:var(--text);border:1px solid var(--border);border-radius:14px;margin:16px 0}.branch-day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.branch-day-stat{padding:14px;border:1px solid var(--border);border-radius:10px}.branch-day-stat small{display:block;color:var(--muted);margin-bottom:5px}.branch-day-stat strong{font-size:20px}.branch-day-panel label{display:flex;flex-direction:column;gap:6px;font-size:13px}.branch-day-panel input,.branch-day-panel select,.branch-day-panel textarea{width:100%;padding:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:8px}.branch-day-action{margin-top:14px;padding:10px 15px;background:var(--primary,#6251dc);color:white;border:0;border-radius:8px;cursor:pointer}.branch-day-action:disabled{opacity:.5;cursor:not-allowed}.branch-day-note{font-size:13px;color:var(--muted);line-height:1.65}.branch-day-table{width:100%;border-collapse:collapse}.branch-day-table th,.branch-day-table td{padding:11px;border-bottom:1px solid var(--border);text-align:left}.branch-day-alert{padding:12px;background:rgba(241,163,58,.12);border:1px solid #d6923b;border-radius:9px}
+</style>
+<?php $__env->stopPush(); ?>
+<?php $__env->startSection('content'); ?>
+<div class="workspace-layout">
+ <?php echo $__env->make('public.business.admin.sidebar', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+ <div class="ws-sidebar-overlay" data-ws-sidebar-overlay></div>
+ <main class="workspace-content">
+  <h1><?php echo e(t('Branch Operational Day','শাখার কার্যদিবস')); ?> — <?php echo e($branch->name); ?></h1>
+  <p class="branch-day-note"><?php echo e(t('Independent closing is optional. The business-wide financial and audit date is unchanged. Pending approvals post using the source branch’s open operational date after final approval.','আলাদা ডে ক্লোজ ঐচ্ছিক। ব্যবসা-ব্যাপী আর্থিক ও অডিট তারিখ অপরিবর্তিত থাকবে। চূড়ান্ত অনুমোদনের পর মূল শাখার খোলা কার্যদিবসে পোস্টিং হবে।')); ?></p>
+  <?php if($errors->any()): ?><div class="branch-day-alert" role="alert"><?php echo e($errors->first()); ?></div><?php endif; ?>
+  <div class="branch-day-panel branch-day-grid">
+   <div class="branch-day-stat"><small><?php echo e(t('Branch operational date','শাখার কার্যদিবস')); ?></small><strong><?php echo e($branchStatus['business_date'] ?? $globalStatus['business_date']); ?></strong></div>
+   <div class="branch-day-stat"><small><?php echo e(t('Financial business date','আর্থিক বিজনেস তারিখ')); ?></small><strong><?php echo e($globalStatus['business_date']); ?></strong></div>
+   <div class="branch-day-stat"><small><?php echo e(t('Mode','মোড')); ?></small><strong><?php echo e($branchStatus ? t('Independent','স্বাধীন') : t('Inherited','ব্যবসার ডিফল্ট')); ?></strong></div>
+  </div>
+  <?php if($branchStatus && $branchStatus['alert']): ?><div class="branch-day-alert"><?php echo e($branchStatus['overdue'] ? t('Branch posting is blocked until this overdue day is closed.','মেয়াদোত্তীর্ণ দিন বন্ধ না করা পর্যন্ত শাখার পোস্টিং বন্ধ থাকবে।') : t('Close this branch day before the deadline.','সময়সীমার আগে শাখার দিন বন্ধ করুন।')); ?> <?php echo e($branchStatus['deadline_at']); ?></div><?php endif; ?>
+  <div class="branch-day-panel"><h2><?php echo e(t('Branch Day Policy','শাখার দিন নীতি')); ?></h2>
+   <form method="POST" action="<?php echo e(route('business.admin.settings.business.business-date.branch.update',['business'=>$business->domain])); ?>"><?php echo csrf_field(); ?> <?php echo method_field('PUT'); ?>
+    <input type="hidden" name="branch_context_id" value="<?php echo e($branch->id); ?>"><input type="hidden" name="version" value="<?php echo e($version); ?>">
+    <div class="branch-day-grid">
+     <label><?php echo e(t('Mode','মোড')); ?><select name="manual_mode" <?php if(!$canConfigure): echo 'disabled'; endif; ?>><option value="0" <?php if(!(bool)old('manual_mode',$state?->manual_mode)): echo 'selected'; endif; ?>><?php echo e(t('Inherit business day','ব্যবসার কার্যদিবস অনুসরণ')); ?></option><option value="1" <?php if((bool)old('manual_mode',$state?->manual_mode)): echo 'selected'; endif; ?>><?php echo e(t('Independent manual day close','স্বাধীন ম্যানুয়াল ডে ক্লোজ')); ?></option></select></label>
+     <label><?php echo e(t('Reminder (next day)','সতর্কতা (পরদিন)')); ?><input type="time" name="alert_start_time" value="<?php echo e(old('alert_start_time',substr((string)($state?->alert_start_time ?? $globalState->alert_start_time),0,5))); ?>" <?php if(!$canConfigure): echo 'disabled'; endif; ?> required></label>
+     <label><?php echo e(t('Deadline (next day)','শেষ সময় (পরদিন)')); ?><input type="time" name="closing_deadline" value="<?php echo e(old('closing_deadline',substr((string)($state?->closing_deadline ?? $globalState->closing_deadline),0,5))); ?>" <?php if(!$canConfigure): echo 'disabled'; endif; ?> required></label>
+    </div>
+    <p class="branch-day-note"><?php echo e(t('Timezone:','টাইমজোন:')); ?> <?php echo e($state?->timezone ?? $globalState->timezone); ?>. <?php echo e(t('The primary branch cannot enable independent closing while SSLCommerz is active or gateway payments are unresolved.','SSLCommerz চালু বা গেটওয়ে পেমেন্ট অমীমাংসিত থাকলে প্রধান শাখায় স্বাধীন ডে ক্লোজ চালু করা যাবে না।')); ?></p>
+    <?php if($canConfigure): ?><button class="branch-day-action" type="submit"><?php echo e(t('Save Branch Policy','শাখার নীতি সংরক্ষণ')); ?></button><?php endif; ?>
+   </form>
+  </div>
+  <?php if($branchStatus): ?><div class="branch-day-panel"><h2><?php echo e(t('Close Current Branch Day','বর্তমান শাখার দিন বন্ধ করুন')); ?></h2>
+   <p class="branch-day-note"><?php echo e(t('Closing is allowed after the local date ends. The new operational day opens on the actual local close date. Financial business date and other branches do not advance.','স্থানীয় তারিখ শেষ হলে দিন বন্ধ করা যাবে। বন্ধের প্রকৃত স্থানীয় তারিখে নতুন দিন খোলা হবে। আর্থিক তারিখ ও অন্য শাখার তারিখ এগোবে না।')); ?></p>
+   <form method="POST" action="<?php echo e(route('business.admin.settings.business.business-date.branch.close',['business'=>$business->domain])); ?>" onsubmit="return window.confirm(this.dataset.confirm)" data-confirm="<?php echo e(t('Close this branch day? This cannot be undone.','এই শাখার দিন বন্ধ করবেন? এটি ফেরানো যাবে না।')); ?>"><?php echo csrf_field(); ?>
+    <input type="hidden" name="branch_context_id" value="<?php echo e($branch->id); ?>"><input type="hidden" name="version" value="<?php echo e($version); ?>"><input type="hidden" name="confirm_business_date" value="<?php echo e($branchStatus['business_date']); ?>">
+    <label><?php echo e(t('Closing note','বন্ধের নোট')); ?><textarea name="notes" maxlength="1000" rows="2"></textarea></label>
+    <button class="branch-day-action" type="submit" <?php if(!$branchStatus['can_close']||!$permissions['update']): echo 'disabled'; endif; ?>><?php echo e(t('Close Day & Open Next','দিন বন্ধ করে নতুন দিন খুলুন')); ?></button>
+   </form>
+  </div><?php endif; ?>
+  <div class="branch-day-panel"><h2><?php echo e(t('Branch Day Close History','শাখার ডে ক্লোজ ইতিহাস')); ?></h2><div style="overflow-x:auto"><table class="branch-day-table cfg-table"><thead><tr><th><?php echo e(t('Closed date','বন্ধ তারিখ')); ?></th><th><?php echo e(t('Next date','পরবর্তী তারিখ')); ?></th><th><?php echo e(t('Closed by','বন্ধ করেছেন')); ?></th><th><?php echo e(t('Closed at','বন্ধের সময়')); ?></th><th><?php echo e(t('Note','নোট')); ?></th><th><?php echo e(t('Approval Status','অনুমোদনের অবস্থা')); ?></th></tr></thead><tbody><?php $__empty_1 = true; $__currentLoopData = $closures; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $closure): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?><tr data-audit-table="branch_day_closures" data-audit-id="<?php echo e($closure->id); ?>"><td><?php echo e($closure->closed_business_date->toDateString()); ?></td><td><?php echo e($closure->next_business_date->toDateString()); ?></td><td><?php echo e($closure->closed_by_name); ?></td><td><?php echo e($closure->closed_at?->format('d/m/Y H:i')); ?></td><td><?php echo e($closure->notes ?: '—'); ?></td><td><?php echo $__env->make('portals.partials.approval-status',['approvalRecord'=>$closure], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><tr><td colspan="6"><?php echo e(t('No closure history.','কোনো ডে ক্লোজ ইতিহাস নেই।')); ?></td></tr><?php endif; ?></tbody></table></div><?php echo e($closures->links()); ?></div>
+ </main>
+</div>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('public.business.admin.layout', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\saas-backend\resources\views\public\business\admin\settings\business\business-date\branch.blade.php ENDPATH**/ ?>

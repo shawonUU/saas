@@ -5,6 +5,9 @@
 @endphp
 <header class="site-header saas-admin-header" id="saas-admin-header">
     <div class="nav-inner saas-header-inner">
+        <button type="button" class="bsn-header-toggle" data-ws-sidebar-toggle aria-controls="ws-sidebar-navigation" aria-expanded="true" aria-label="{{ t('Toggle navigation', 'নেভিগেশন খুলুন বা বন্ধ করুন') }}" title="{{ t('Toggle navigation', 'নেভিগেশন খুলুন বা বন্ধ করুন') }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m4-11h4m-4 6h4"/></svg>
+        </button>
         <a href="{{ $dashboardUrl }}" class="brand saas-header-brand" title="{{ $storeName }}">
             @if($storeLogo)
                 <img src="{{ $storeLogo }}" alt="{{ $storeName }}" class="brand-logo" onerror="this.style.display='none'">
@@ -32,7 +35,8 @@
              data-push-refresh="{{ route('business.admin.settings.notifications.my-notifications.push-refresh',['business'=>$storeCode]) }}"
              @endif>
             @php($locationOptions=request()->attributes->get('available_branches',collect()))
-            @if($locationOptions->count()>1)
+            @php($usesPosBranchControls=request()->routeIs('business.admin.sales.retail-pos.*','business.admin.sales.restaurant-pos.*'))
+            @if($locationOptions->count()>1 && !$usesPosBranchControls)
                 <form method="POST" action="{{ route('business.admin.branch-context.switch',['business'=>$storeCode]) }}" style="display:flex;align-items:center;gap:6px;min-width:0">@csrf
                     <select name="branch_id" class="saas-topbar-control" style="max-width:170px;min-width:80px" aria-label="{{ t('Current branch','বর্তমান শাখা') }}" data-current="{{ request()->attributes->get('current_branch')?->id }}" data-confirm="{{ t('Switch branch? Unsaved changes will be lost.','শাখা পরিবর্তন করবেন? অসংরক্ষিত পরিবর্তন হারিয়ে যাবে।') }}" onchange="if(confirm(this.dataset.confirm)){this.form.submit()}else{this.value=this.dataset.current}">
                         @foreach($locationOptions as $location)<option value="{{ $location->id }}" @selected((int)$location->id===(int)request()->attributes->get('current_branch')?->id)>{{ navName($location) }}</option>@endforeach
@@ -48,7 +52,7 @@
                     <svg class="saas-theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></svg>
                     <span id="theme-label">{{ t('Light', 'লাইট') }}</span>
                 </button>
-                <form method="POST" action="{{ route('language.set') }}" class="saas-topbar-language">
+                <form method="POST" action="{{ route('language.set') }}" class="saas-topbar-language language-form">
                     @csrf
                     <input type="hidden" name="lang" value="{{ session('portal_lang','en') === 'en' ? 'bn' : 'en' }}">
                     <button type="submit" class="saas-topbar-control saas-topbar-lang-button"
